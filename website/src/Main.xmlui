@@ -1430,6 +1430,11 @@
                         />
                         <NavLink
                             icon="article"
+                            label="Make a long tooltip wrap"
+                            to="/docs/howto/make-a-long-tooltip-wrap"
+                        />
+                        <NavLink
+                            icon="article"
                             label="Embed an external site in an IFrame"
                             to="/docs/howto/embed-an-external-site-in-an-iframe"
                         />

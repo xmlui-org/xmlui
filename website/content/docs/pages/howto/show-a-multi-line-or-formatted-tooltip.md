@@ -81,7 +81,8 @@ and it is not wrapped to a comfortable width:
 ```
 
 So the fix is structure, not width. Decide where the lines should break and put
-a blank line there.
+a blank line there. To wrap a long sentence instead of breaking it by hand, see
+[Make a long tooltip wrap](/docs/howto/make-a-long-tooltip-wrap).
 
 ## Paragraphs or a list
 
@@ -153,5 +154,7 @@ backticks stay literal.
   for templated content
 - [Customize Tooltip appearance](/docs/howto/customize-tooltip-appearance):
   theme variables for padding, colours, line height and the arrow
+- [Make a long tooltip wrap](/docs/howto/make-a-long-tooltip-wrap):
+  give a long or computed tooltip a width so it wraps
 - [Render Markdown content as a page](/docs/howto/render-markdown-content-as-a-page):
   the same Markdown rules, applied to a whole page
