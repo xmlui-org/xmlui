@@ -1,6 +1,6 @@
 # EChart [#echart]
 
-`EChart` wraps Apache ECharts via echarts-for-react, providing a declarative charting component with full XMLUI theming integration.
+`EChart` wraps Apache ECharts via echarts-for-react, providing a declarative charting component with full XMLUI theming integration. Besides the declared events below, every other ECharts event (`datazoom`, `legendselectchanged`, `brush`, ...) reaches a handler named after the lowercase ECharts event (`onDatazoom`, `onLegendselectchanged`) with ECharts' own event object.
 
 ## Behaviors
 
@@ -46,7 +46,37 @@ Width of the chart container.
 
 ## Events
 
-This component does not have any events.
+### `click`
+
+Fires when a chart element (a bar, a point, a slice, a map region) is clicked. The handler receives a plain `EChartPointEvent`: `componentType`, `componentSubType`, `componentIndex`, `seriesType`, `seriesIndex`, `seriesName`, `dataIndex`, `dataType`, `name`, `value`, `data`, `color`. ECharts' own event object is not passed through.
+
+**Signature**: `click(event: EChartPointEvent): void`
+
+- `event`: The clicked element, as a plain object (see the description).
+
+### `dblclick`
+
+Fires when a chart element is double-clicked. The handler receives the same plain `EChartPointEvent` as `click`.
+
+**Signature**: `dblclick(event: EChartPointEvent): void`
+
+- `event`: The double-clicked element, as a plain object (see `click`).
+
+### `mouseout`
+
+Fires when the pointer leaves a chart element. The handler receives the same plain `EChartPointEvent` as `click`.
+
+**Signature**: `mouseout(event: EChartPointEvent): void`
+
+- `event`: The element the pointer left, as a plain object (see `click`).
+
+### `mouseover`
+
+Fires when the pointer enters a chart element. The handler receives the same plain `EChartPointEvent` as `click`.
+
+**Signature**: `mouseover(event: EChartPointEvent): void`
+
+- `event`: The element under the pointer, as a plain object (see `click`).
 
 ## Exposed Methods
 

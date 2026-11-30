@@ -149,6 +149,34 @@ Set `stack` on each series to the same value to stack bars.
 </App>
 ```
 
+## React to a click on a data point
+
+`onClick` fires with a plain object describing the clicked element: `seriesIndex`, `seriesName`, `dataIndex`, `name`, `value`, `data` and `color`. Pass it to a `ModalDialog` with `open()` and read it there as `$param`.
+
+```xmlui-pg display name="React to a click on a data point" copy
+<App>
+  <ModalDialog id="detail" title="{$param.name}">
+    <Text>{$param.seriesName}: {$param.value}</Text>
+  </ModalDialog>
+  <Card height="400px">
+    <EChart
+      height="100%"
+      onClick="(e) => detail.open(e)"
+      option="{
+        {
+          tooltip: { trigger: 'item' },
+          grid: { containLabel: true },
+          xAxis: { type: 'category', data: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] },
+          yAxis: { type: 'value' },
+          series: [{ type: 'bar', name: 'Commits', data: [12, 30, 18, 24, 9] }]
+        }
+      }" />
+  </Card>
+</App>
+```
+
+`onDblclick`, `onMouseover` and `onMouseout` carry the same object. Other ECharts events (`onDatazoom`, `onLegendselectchanged`, ...) are named after the lowercase ECharts event and receive ECharts' own event object.
+
 ## Wrapping EChart in a reusable component
 
 For common chart patterns, define an XMLUI component that builds the ECharts option from simple props.

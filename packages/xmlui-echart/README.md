@@ -26,6 +26,30 @@ Series `data` names join against each GeoJSON feature's `properties.name`.
 Binding a not-yet-loaded DataSource value is safe: empty entries are
 skipped, and the chart re-renders when the data arrives.
 
+## Events
+
+`onClick`, `onDblclick`, `onMouseover` and `onMouseout` fire for chart
+elements (a bar, a point, a slice, a map region) with a plain object:
+`seriesIndex`, `seriesName`, `dataIndex`, `name`, `value`, `data`, `color`
+and the component fields. Pass it straight to a dialog:
+
+```xmlui
+<ModalDialog id="detail" title="{$param.name}">
+  <Text>{$param.seriesName}: {$param.value}</Text>
+</ModalDialog>
+<EChart
+  onClick="(e) => detail.open(e)"
+  option="{{
+    xAxis: { type: 'category', data: ['Mon', 'Tue', 'Wed'] },
+    yAxis: {},
+    series: [{ name: 'Commits', type: 'bar', data: [12, 30, 18] }],
+  }}" />
+```
+
+Every other ECharts event reaches a handler named after the lowercase
+ECharts event name (`onDatazoom`, `onLegendselectchanged`, `onBrush`) with
+ECharts' own event object.
+
 ## License
 
 The source code of this package is MIT licensed.

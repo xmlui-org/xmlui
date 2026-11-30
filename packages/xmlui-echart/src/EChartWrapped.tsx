@@ -7,7 +7,10 @@ export const EChartMd: ComponentMetadata = createMetadata({
   status: "experimental",
   description:
     "`EChart` wraps Apache ECharts via echarts-for-react, providing a " +
-    "declarative charting component with full XMLUI theming integration.",
+    "declarative charting component with full XMLUI theming integration. " +
+    "Besides the declared events below, every other ECharts event (`datazoom`, " +
+    "`legendselectchanged`, `brush`, ...) reaches a handler named after the lowercase " +
+    "ECharts event (`onDatazoom`, `onLegendselectchanged`) with ECharts' own event object.",
   props: {
     option: {
       description:
@@ -40,6 +43,46 @@ export const EChartMd: ComponentMetadata = createMetadata({
       valueType: "string",
       availableValues: ["canvas", "svg"],
       defaultValue: "canvas",
+    },
+  },
+  events: {
+    click: {
+      description:
+        "Fires when a chart element (a bar, a point, a slice, a map region) is clicked. " +
+        "The handler receives a plain `EChartPointEvent`: `componentType`, `componentSubType`, " +
+        "`componentIndex`, `seriesType`, `seriesIndex`, `seriesName`, `dataIndex`, `dataType`, " +
+        "`name`, `value`, `data`, `color`. ECharts' own event object is not passed through.",
+      signature: "click(event: EChartPointEvent): void",
+      parameters: {
+        event: "The clicked element, as a plain object (see the description).",
+      },
+    },
+    dblclick: {
+      description:
+        "Fires when a chart element is double-clicked. The handler receives the same plain " +
+        "`EChartPointEvent` as `click`.",
+      signature: "dblclick(event: EChartPointEvent): void",
+      parameters: {
+        event: "The double-clicked element, as a plain object (see `click`).",
+      },
+    },
+    mouseover: {
+      description:
+        "Fires when the pointer enters a chart element. The handler receives the same plain " +
+        "`EChartPointEvent` as `click`.",
+      signature: "mouseover(event: EChartPointEvent): void",
+      parameters: {
+        event: "The element under the pointer, as a plain object (see `click`).",
+      },
+    },
+    mouseout: {
+      description:
+        "Fires when the pointer leaves a chart element. The handler receives the same plain " +
+        "`EChartPointEvent` as `click`.",
+      signature: "mouseout(event: EChartPointEvent): void",
+      parameters: {
+        event: "The element the pointer left, as a plain object (see `click`).",
+      },
     },
   },
   apis: {
