@@ -260,7 +260,12 @@ export const ItemWithLabel = forwardRef(function ItemWithLabel(
 
   // For other components, use the existing label structure
   return (
-    <div {...rest} ref={ref} style={style} className={classnames(className, styles.itemWithLabel, { [styles.noLabel]: !label && compactInlineLabel })}>
+    <div {...rest} ref={ref} style={style} className={classnames(className, styles.itemWithLabel, {
+      [styles.noLabel]: !label && compactInlineLabel,
+      [styles.compactInline]:
+        compactInlineLabel &&
+        (effectiveLabelPosition === "before" || effectiveLabelPosition === "after"),
+    })}>
       <div
         className={classnames(styles.container, {
           [styles.noLabel]: !label && compactInlineLabel,

@@ -136,7 +136,8 @@ $textColor-optionalTag-formItem: createThemeVar("textColor-optionalTag-formItem"
    flex-direction: column;
    width: 100%;
 
-   &.noLabel {
+   &.noLabel,
+   &.compactInline {
      width: fit-content;
    }
   }

@@ -314,6 +314,38 @@ test.describe("Basic Functionality", () => {
     const { left: labelLeft } = await getBounds(page.getByText("Toggle"));
     expect(labelLeft - inputRight).toBeLessThan(20);
   });
+
+  // Regression (#3968): the outer wrapper used to be a 100%-basis flex item, so a
+  // labelled compact control in an HStack took most of the row.
+  for (const [control, position] of [
+    ["Switch", "end"],
+    ["Switch", "start"],
+    ["Checkbox", "end"],
+  ] as const) {
+    test(`${control} labelPosition=${position} inside an HStack sizes the wrapper to its content`, async ({
+      initTestBed,
+      page,
+    }) => {
+      await initTestBed(`
+        <VStack width="420px">
+          <HStack width="100%" verticalAlignment="center" gap="$space-1">
+            <${control} testId="ctl" label="Samples" labelPosition="${position}" initialValue="{false}" enabled="{false}" />
+            <Button icon="info" size="xs" variant="ghost" />
+            <Text testId="hint" width="*" value="First click one of the transcript's paragraphs, on the right." />
+          </HStack>
+        </VStack>
+      `);
+      const wrapper = page.getByTestId("ctl");
+      const { width: wrapperWidth } = await getBounds(wrapper);
+      const { width: containerWidth } = await getBounds(
+        wrapper.locator("[class*=container]").first(),
+      );
+      const { width: hintWidth } = await getBounds(page.getByTestId("hint"));
+      expect(Math.abs(wrapperWidth - containerWidth)).toBeLessThanOrEqual(2);
+      expect(hintWidth).toBeGreaterThan(wrapperWidth);
+      expect(hintWidth).toBeGreaterThan(200);
+    });
+  }
 });
 
 test.describe("Type Property", () => {

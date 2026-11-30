@@ -12,6 +12,25 @@ The `initialValue` and `value` properties of the switch are transformed to a Boo
 - The empty array value goes to `false`; other array values result in `true`.
 - Object values with no properties result in `false`; other values represent `true`.
 
+## Width Beside Other Content [#width-beside-other-content]
+
+With the label at the `start` or `end`, a `Switch` takes only the width it draws. In an `HStack` a `width="*"` sibling gets the rest of the row, and in a centered or end-aligned `VStack` the switch moves with its label instead of sitting at the left edge of a full-width box.
+
+```xmlui-pg copy display name="Example: a labeled switch beside star-width text"
+<App>
+  <VStack width="420px">
+    <HStack width="100%" verticalAlignment="center" gap="$space-1">
+      <Switch label="Samples" labelPosition="end" initialValue="{false}" />
+      <Button icon="info" size="xs" variant="ghost" />
+      <Text width="*" value="First click one of the transcript's paragraphs, on the right." />
+    </HStack>
+    <VStack horizontalAlignment="center" backgroundColor="$color-surface-100" padding="$space-2">
+      <Switch label="Centered with its label" labelPosition="end" initialValue="true" />
+    </VStack>
+  </VStack>
+</App>
+```
+
 ## Behaviors [#behaviors]
 
 This component supports the following behaviors:
