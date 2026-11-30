@@ -21,6 +21,7 @@ type Props = {
   crossOrigin?: "anonymous" | "use-credentials";
   playbackRate?: number;
   poster?: string;
+  aspectRatio?: string;
   style?: CSSProperties;
   className?: string;
   classes?: Record<string, string>;
@@ -39,7 +40,7 @@ type Props = {
     videoWidth?: number;
     videoHeight?: number;
   }) => void;
-  // Passed by wrapComponent only when verbose tracing is on (captureNativeEvents)
+  // Passed by wrapComponent when `captureNativeEvents` is set; traced only in verbose mode.
   onNativeEvent?: (event: Record<string, unknown>) => void;
 };
 
@@ -73,6 +74,7 @@ export const MediaPlayer = memo(
       crossOrigin,
       playbackRate = 1,
       poster,
+      aspectRatio,
       style,
       className,
       classes,
@@ -217,6 +219,7 @@ export const MediaPlayer = memo(
       <video
         {...(mediaProps as React.VideoHTMLAttributes<HTMLVideoElement>)}
         poster={poster}
+        style={{ ...style, aspectRatio }}
       />
     );
   }),

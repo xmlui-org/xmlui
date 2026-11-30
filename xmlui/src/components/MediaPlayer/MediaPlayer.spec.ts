@@ -89,6 +89,23 @@ test.describe("Basic Functionality", () => {
     );
     await expect(page.getByTestId("player")).not.toHaveAttribute("poster");
   });
+
+  test("aspectRatio applies to video", async ({ initTestBed, page }) => {
+    await initTestBed(`<MediaPlayer testId="player" aspectRatio="16/9" src="${SRC}" />`);
+    await expect(page.getByTestId("player")).toHaveCSS("aspect-ratio", "16 / 9");
+  });
+
+  test("aspectRatio as a number", async ({ initTestBed, page }) => {
+    await initTestBed(`<MediaPlayer testId="player" aspectRatio="1.5" src="${SRC}" />`);
+    await expect(page.getByTestId("player")).toHaveCSS("aspect-ratio", "1.5 / 1");
+  });
+
+  test("aspectRatio is ignored for audio", async ({ initTestBed, page }) => {
+    await initTestBed(
+      `<MediaPlayer testId="player" kind="audio" aspectRatio="16/9" src="${SRC}" />`,
+    );
+    await expect(page.getByTestId("player")).toHaveCSS("aspect-ratio", "auto");
+  });
 });
 
 // =============================================================================
@@ -329,5 +346,19 @@ test.describe("Layout", () => {
     const videoBox = await page.getByTestId("video").boundingBox();
     expect(audioBox?.width).toBe(500);
     expect(videoBox?.width).toBe(500);
+  });
+
+  test("aspectRatio reserves the frame height before media loads", async ({
+    initTestBed,
+    page,
+  }) => {
+    await initTestBed(`
+      <VStack width="500px">
+        <MediaPlayer testId="video" aspectRatio="16/9" src="${SRC}" />
+      </VStack>
+    `);
+    const box = await page.getByTestId("video").boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(281);
+    expect(box?.height).toBeLessThanOrEqual(282);
   });
 });

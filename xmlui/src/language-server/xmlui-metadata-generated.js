@@ -11943,6 +11943,10 @@ export default {
       "poster": {
         "description": "The URL of an image to show before video playback starts. Applies only when `kind` is `video`; ignored for audio.",
         "valueType": "string"
+      },
+      "aspectRatio": {
+        "description": "This property sets a preferred aspect ratio for the video, which will be used in calculating auto sizes and other layout functions. If this value is not used, the original aspect ratio is kept. The value can be a number or a string (such as \"16/9\"). Set it so the player reserves its frame before the poster or the media loads. Applies only when `kind` is `video`; ignored for audio.",
+        "valueType": "string"
       }
     },
     "events": {
