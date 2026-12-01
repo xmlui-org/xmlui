@@ -232,8 +232,10 @@ The two kinds of `.xs` file look identical syntactically — top-level `var` and
 | File | Reach of declarations | Reactivity |
 |---|---|---|
 | `Globals.xs` | Global. Visible from every component, including user-defined ones. Equivalent to `global.` declarations on the App root. | `var` is reactive — assignments re-render every consumer |
-| `Main.xmlui.xs` | Local to the Main (App) component. Not visible inside user-defined components unless passed as a prop. | `var` is reactive within Main's scope |
+| `Main.xmlui.xs` | Local to the Main (App) component. Not visible inside user-defined components unless passed as a prop. Inline `<script>` in `Main.xmlui` follows the same rule. | `var` is reactive within Main's scope |
 | `<ComponentName>.xmlui.xs` | Local to that component. | `var` is reactive within that component's scope |
+
+Inside a user-defined component, the component's own function is used over a same-named one in `Main.xmlui`, including below a container that declares a `var.`; Main's functions are not visible there at all.
 
 `Globals.xs` is the practical place to use top-level `var` for app-wide reactive state. A current-user store, a feature-flag map, or a derived utility constant goes here:
 

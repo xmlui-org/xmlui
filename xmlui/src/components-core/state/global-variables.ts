@@ -42,6 +42,18 @@ import { useShallowCompareMemoize } from "../utils/hooks";
 import { useAppContext } from "../AppContext";
 
 /**
+ * A `functions` record may carry, under this symbol, the names of its entries that are app
+ * globals. The app's entry point uses it: `entryPoint.functions` holds Main's own code-behind
+ * functions (local to the App container) together with the Globals.xs functions that
+ * `transformMainXsToGlobalTags` merges in, and only the latter belong in the global layer
+ * (#3940). Symbol-keyed so that every `Object.keys` / `Object.entries` consumer (the optimizer,
+ * variable resolution, the inspector) ignores it, while spreads keep it and the record reaches the
+ * container by reference (`ContainerWrapper` rebuilds the node but passes `functions` through).
+ * A record without the symbol adds all of its functions, as before.
+ */
+export const GLOBAL_FUNCTION_NAMES: unique symbol = Symbol.for("xmlui.globalFunctionNames");
+
+/**
  * Hook to manage global variables with reactivity and dependency tracking.
  *
  * This hook:
@@ -52,7 +64,8 @@ import { useAppContext } from "../AppContext";
  *
  * @param parentGlobalVars - Global variables inherited from parent container
  * @param nodeGlobalVars - Global variables defined on this node
- * @param nodeFunctions - Functions defined on this node (added to globals)
+ * @param nodeFunctions - Functions defined on this node (added to globals; when the record
+ *   carries GLOBAL_FUNCTION_NAMES, only the functions it names)
  * @param componentStateWithApis - Current component state (includes runtime updates)
  * @returns Evaluated global variables as a state object
  */
@@ -285,9 +298,18 @@ export function useGlobalVariables(
       }
     }
 
-    // Add functions from node.functions (these are already evaluated function objects, not strings)
+    // Add functions from node.functions (these are already evaluated function objects, not strings).
+    // The app's entry point lists which of its functions are globals (the Globals.xs ones) under
+    // GLOBAL_FUNCTION_NAMES; its other functions (Main.xmlui.xs) stay local to the App container
+    // (#3940). A record without that list adds all of its functions, as before.
     if (nodeFunctions) {
+      const globalFunctionNames = (nodeFunctions as Record<string | symbol, any>)[
+        GLOBAL_FUNCTION_NAMES
+      ] as ReadonlyArray<string> | undefined;
       Object.entries(nodeFunctions).forEach(([funcName, funcValue]) => {
+        if (globalFunctionNames && !globalFunctionNames.includes(funcName)) {
+          return;
+        }
         evaluatedNodeGlobals[funcName] = funcValue;
       });
     }
