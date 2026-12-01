@@ -25,6 +25,7 @@ import {
 } from "../../components-core/theming/StyleContext";
 import { CSS_LAYER_ORDER } from "../../components-core/cssLayers";
 import { observeContentOverflow } from "./contentOverflow";
+import { nextShouldRender } from "./lazyVisibility";
 
 type NestedAppProps = {
   api?: any;
@@ -523,19 +524,17 @@ export const LazyNestedApp = memo(function LazyNestedApp({
     }
 
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          if (!shouldRenderRef.current) {
-            startTransition(() => {
-              setShouldRender(true);
-            });
-          }
-          return;
-        }
-
-        if (shouldRenderRef.current && !hasInteractedRef.current) {
+      (entries) => {
+        // --- Several records can arrive in one delivery (oldest first); only the newest says
+        // --- where the placeholder is now (#3967).
+        const next = nextShouldRender(
+          entries,
+          shouldRenderRef.current,
+          hasInteractedRef.current,
+        );
+        if (next !== shouldRenderRef.current) {
           startTransition(() => {
-            setShouldRender(false);
+            setShouldRender(next);
           });
         }
       },
