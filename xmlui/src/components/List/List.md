@@ -2191,13 +2191,34 @@ See the [`scrollToBottom`](#scrolltobottom) example.
 
 %-API-START scrollToIndex
 
-See the [`scrollToBottom`](#scrolltobottom) example.
+`scrollToIndex(index, options?)` takes an optional second argument `{ align, offset }`. `align` chooses where the row lands: `start` (the default, the row's top at the top of the viewport), `center`, `end` (the row's bottom at the bottom of the viewport) or `nearest` (no scroll if the row is already fully visible). `offset` is added to the final scroll position in pixels. Calling without options is unchanged, because `align: "start"` is the default; it does not fix a row whose top is covered by a sticky header above the list, which is what a negative `offset` (for example `{ offset: -48 }`) is for.
+
+The rows in this example vary in height, so the four alignments land differently:
+
+```xmlui-pg copy display name="Example: scrollToIndex alignment" height="400px"
+<App>
+  <HStack>
+    <Button onClick="myList.scrollToIndex(40)">Start</Button>
+    <Button onClick="myList.scrollToIndex(40, { align: 'center' })">Center</Button>
+    <Button onClick="myList.scrollToIndex(40, { align: 'end' })">End</Button>
+    <Button onClick="myList.scrollToIndex(40, { offset: -48 })">Start, offset -48</Button>
+  </HStack>
+  <List
+    id="myList"
+    height="400px"
+    data="{Array.from({ length: 100 }).map((_, i) => ({ id: 'item-' + i, value: 'Item #' + i }))}">
+    <Card height="{40 + ($itemIndex % 4) * 20}px">
+      <Text value="{$item.value}" />
+    </Card>
+  </List>
+</App>
+```
 
 %-API-END
 
 %-API-START scrollToId
 
-See the [`scrollToBottom`](#scrolltobottom) example.
+`scrollToId(id, options?)` accepts the same `options` as [`scrollToIndex`](#scrolltoindex); see its example for the effect of `align` and `offset`.
 
 %-API-END
 

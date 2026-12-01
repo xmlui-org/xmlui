@@ -25,7 +25,12 @@ import type { AsyncFunction } from "../../abstractions/FunctionDefs";
 import { EMPTY_ARRAY, EMPTY_OBJECT } from "../../components-core/constants";
 import type { FieldOrderBy, ScrollAnchoring } from "../abstractions";
 import { ThemedCard as Card } from "../Card/Card";
-import type { CustomItemComponent, CustomItemComponentProps, VirtualizerHandle } from "virtua";
+import type {
+  CustomItemComponent,
+  CustomItemComponentProps,
+  ScrollToIndexAlign,
+  VirtualizerHandle,
+} from "virtua";
 import { Virtualizer } from "virtua";
 import {
   useHasExplicitHeight,
@@ -718,6 +723,15 @@ const useShift = (listData: any[], idKey: any) => {
   }
   return shouldShift.current;
 };
+
+const SCROLL_ALIGNS: ReadonlySet<string> = new Set(["start", "center", "end", "nearest"]);
+export type ScrollToIndexOptions = { align?: ScrollToIndexAlign; offset?: number };
+function toVirtuaScrollOpts(options?: ScrollToIndexOptions) {
+  const align = options && SCROLL_ALIGNS.has(options.align as string) ? options.align : undefined;
+  const offset =
+    typeof options?.offset === "number" && Number.isFinite(options.offset) ? options.offset : 0;
+  return { align, offset };
+}
 
 export const ListNative = memo(
   forwardRef(function DynamicHeightList2(
@@ -1436,17 +1450,19 @@ export const ListNative = memo(
     // virtua computes `$getStartSpacerSize() + $getItemOffset(index) + offset`.
     // The start spacer is kept in sync by `useStartMarginState`; passing the
     // measured margin again would double-count content that appeared above the
-    // list after mount.
-    const scrollToIndex = useEvent((index) => {
+    // list after mount. The caller's `offset` is forwarded unchanged, and the
+    // spacer still applies for every `align`, since virtua adds it before the
+    // alignment term.
+    const scrollToIndex = useEvent((index: number, options?: ScrollToIndexOptions) => {
       runProgrammaticScroll(() => {
-        virtualizerRef.current?.scrollToIndex(index);
+        virtualizerRef.current?.scrollToIndex(index, toVirtuaScrollOpts(options));
       });
     });
 
-    const scrollToId = useEvent((id) => {
+    const scrollToId = useEvent((id: string, options?: ScrollToIndexOptions) => {
       const index = rows?.findIndex((row) => String(row[idKey]) === String(id));
       if (index >= 0) {
-        scrollToIndex(index);
+        scrollToIndex(index, options);
       }
     });
 

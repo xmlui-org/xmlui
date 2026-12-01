@@ -406,18 +406,22 @@ export const ListMd = createMetadata({
     },
     scrollToIndex: {
       description:
-        "This method scrolls the list to a specific index. The method accepts an index as a parameter.",
-      signature: "scrollToIndex(index: number): void",
+        "This method scrolls the list to a specific index. The method accepts an index as a parameter. An optional second argument chooses where the item lands. `align` is `start` (the default: the item's top at the top of the viewport), `center`, `end` (its bottom at the bottom), or `nearest` (no scroll if the item is already fully visible). `offset` is added to the final scroll position in pixels; use a negative value to leave room for a sticky header above the list.",
+      signature:
+        'scrollToIndex(index: number, options?: { align?: "start" | "center" | "end" | "nearest"; offset?: number }): void',
       parameters: {
         index: "The index to scroll to.",
+        options: "Optional alignment and pixel offset.",
       },
     },
     scrollToId: {
       description:
-        "This method scrolls the list to a specific item. The method accepts an item ID as a parameter.",
-      signature: "scrollToId(id: string): void",
+        "This method scrolls the list to a specific item. The method accepts an item ID as a parameter. Accepts the same `options` as `scrollToIndex`.",
+      signature:
+        'scrollToId(id: string, options?: { align?: "start" | "center" | "end" | "nearest"; offset?: number }): void',
       parameters: {
         id: "The ID of the item to scroll to.",
+        options: "Optional alignment and pixel offset.",
       },
     },
     getItemCount: {

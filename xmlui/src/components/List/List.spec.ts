@@ -525,6 +525,188 @@ test.describe("Basic Functionality", () => {
     await expect.poll(() => scrollTopOf(page)).toBe(margin + 1500);
   });
 
+  // ---------------------------------------------------------------------------
+  // scrollToIndex / scrollToId alignment options (xmlui-org/xmlui#3961).
+  //
+  // Uniform 30px rows cannot tell the alignments apart, so these use rows that
+  // cycle 30/45/60/75px (210px per four rows): row 50 starts at 2595 and is
+  // 60px tall. Geometry is read from the DOM (row rect relative to the
+  // scroller rect), not computed from that arithmetic, so the tests do not
+  // depend on how virtua estimates unmeasured rows.
+  // ---------------------------------------------------------------------------
+  const variableHeightApp = (mode: "inside-scroll" | "outside-scroll", buttons: string) => {
+    const item = `<Text height="{30 + ($itemIndex % 4) * 15}px">{$item.name}</Text>`;
+    return mode === "inside-scroll"
+      ? `
+    <VStack>
+      <List id="testList" height="300px" data="${SCROLL_DATA}">
+        ${item}
+      </List>
+      ${buttons}
+    </VStack>
+  `
+      : `
+    <VStack>
+      <VStack testId="scroller" height="300px" overflowY="scroll">
+        <List id="testList" data="${SCROLL_DATA}">
+          ${item}
+        </List>
+      </VStack>
+      ${buttons}
+    </VStack>
+  `;
+  };
+
+  // Where row `k` sits relative to the scroller's visible box.
+  const rowBoxOf = (page: any, k: number) =>
+    page.evaluate((index: number) => {
+      let scroller: HTMLElement | null = null;
+      document.querySelectorAll("*").forEach((el: any) => {
+        if (el.scrollHeight > el.clientHeight + 20 && el.clientHeight > 50) scroller = el;
+      });
+      if (!scroller) return null;
+      const row = Array.from(document.querySelectorAll("*")).find(
+        (el) => el.children.length === 0 && el.textContent === "Item " + index,
+      ) as HTMLElement | undefined;
+      if (!row) return null;
+      const s = (scroller as HTMLElement).getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      return {
+        top: Math.round(r.top - s.top),
+        bottom: Math.round(r.bottom - s.bottom),
+        center: Math.round((r.top + r.bottom) / 2 - (s.top + s.bottom) / 2),
+      };
+    }, k);
+
+  for (const mode of ["inside-scroll", "outside-scroll"] as const) {
+    const act = (call: string) =>
+      variableHeightApp(mode, `<Button testId="act" label="go" onClick="${call}" />`);
+
+    test(`scrollToIndex without options still aligns to start (${mode})`, async ({
+      initTestBed,
+      page,
+    }) => {
+      await initTestBed(act("testList.scrollToIndex(50)"));
+      await page.getByTestId("act").click();
+      await expect
+        .poll(async () => Math.abs((await rowBoxOf(page, 50))?.top ?? 999))
+        .toBeLessThanOrEqual(2);
+    });
+
+    test(`scrollToIndex align start matches the no-options scroll position (${mode})`, async ({
+      initTestBed,
+      page,
+    }) => {
+      await initTestBed(
+        variableHeightApp(
+          mode,
+          `<Button testId="plain" label="plain" onClick="testList.scrollToIndex(50)" />
+           <Button testId="start" label="start" onClick="testList.scrollToIndex(50, { align: 'start' })" />`,
+        ),
+      );
+      await page.getByTestId("plain").click();
+      await expect
+        .poll(async () => Math.abs((await rowBoxOf(page, 50))?.top ?? 999))
+        .toBeLessThanOrEqual(2);
+      const plain = await scrollTopOf(page);
+
+      await setScrollTop(page, 0);
+      await expect.poll(() => scrollTopOf(page)).toBe(0);
+      await page.getByTestId("start").click();
+      await expect
+        .poll(async () => Math.abs((await rowBoxOf(page, 50))?.top ?? 999))
+        .toBeLessThanOrEqual(2);
+      expect(await scrollTopOf(page)).toBe(plain);
+    });
+
+    test(`scrollToIndex align center centers the row (${mode})`, async ({ initTestBed, page }) => {
+      await initTestBed(act("testList.scrollToIndex(50, { align: 'center' })"));
+      await page.getByTestId("act").click();
+      await expect
+        .poll(async () => Math.abs((await rowBoxOf(page, 50))?.center ?? 999))
+        .toBeLessThanOrEqual(2);
+    });
+
+    test(`scrollToIndex align end puts the row bottom at the viewport bottom (${mode})`, async ({
+      initTestBed,
+      page,
+    }) => {
+      await initTestBed(act("testList.scrollToIndex(50, { align: 'end' })"));
+      await page.getByTestId("act").click();
+      await expect
+        .poll(async () => Math.abs((await rowBoxOf(page, 50))?.bottom ?? 999))
+        .toBeLessThanOrEqual(2);
+    });
+
+    test(`scrollToIndex offset shifts the landing position (${mode})`, async ({
+      initTestBed,
+      page,
+    }) => {
+      await initTestBed(act("testList.scrollToIndex(50, { offset: 40 })"));
+      await page.getByTestId("act").click();
+      await expect
+        .poll(async () => Math.abs(((await rowBoxOf(page, 50))?.top ?? 999) + 40))
+        .toBeLessThanOrEqual(2);
+    });
+
+    test(`scrollToId accepts align options (${mode})`, async ({ initTestBed, page }) => {
+      await initTestBed(act("testList.scrollToId('row-50', { align: 'end' })"));
+      await page.getByTestId("act").click();
+      await expect
+        .poll(async () => Math.abs((await rowBoxOf(page, 50))?.bottom ?? 999))
+        .toBeLessThanOrEqual(2);
+    });
+
+    test(`scrollToIndex ignores an unknown align value (${mode})`, async ({
+      initTestBed,
+      page,
+    }) => {
+      await initTestBed(act("testList.scrollToIndex(50, { align: 'junk' })"));
+      await page.getByTestId("act").click();
+      await expect
+        .poll(async () => Math.abs((await rowBoxOf(page, 50))?.top ?? 999))
+        .toBeLessThanOrEqual(2);
+    });
+  }
+
+  // `nearest` is asserted inside-scroll only: virtua's visibility test compares
+  // the item offset to the scroll offset without adding the start spacer, so in
+  // outside-scroll with content above the list it misjudges by that margin.
+  test("scrollToIndex align nearest does not scroll an already-visible row (inside-scroll)", async ({
+    initTestBed,
+    page,
+  }) => {
+    await initTestBed(
+      variableHeightApp(
+        "inside-scroll",
+        `<Button testId="act" label="go" onClick="testList.scrollToIndex(2, { align: 'nearest' })" />`,
+      ),
+    );
+    await expect.poll(() => scrollTopOf(page)).toBe(0);
+    await page.getByTestId("act").click();
+    // Give the scroll (if any) time to happen, then confirm nothing moved.
+    await page.waitForTimeout(300);
+    expect(await scrollTopOf(page)).toBe(0);
+  });
+
+  test("scrollToIndex align end still applies the start margin revealed above the list (outside-scroll)", async ({
+    initTestBed,
+    page,
+  }) => {
+    await initTestBed(
+      revealAboveApp(
+        `<Button testId="act" label="end" onClick="testList.scrollToIndex(50, { align: 'end' })" />`,
+      ),
+    );
+    await page.getByTestId("reveal").click();
+    const margin = await startMarginOf(page);
+    expect(margin).toBeGreaterThan(0);
+
+    await page.getByTestId("act").click();
+    await expect.poll(() => scrollTopOf(page)).toBe(margin + 1500 + 30 - 300);
+    expect(Math.abs((await rowBoxOf(page, 50))?.bottom ?? 999)).toBeLessThanOrEqual(2);
+  });
+
   // scrollToTop and scrollToBottom deliberately KEEP their margin-carrying
   // offsets: they mean "the scroll container to its absolute start/end", which
   // spans the content above the list, not "row 0 to the top of the viewport".
