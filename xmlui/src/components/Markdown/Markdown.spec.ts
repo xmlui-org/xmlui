@@ -803,6 +803,33 @@ test.describe("xmlui-pg inline components", () => {
     await expect(page.locator('[data-nested-app-lazy-state="mounted"]')).toHaveCount(2);
   });
 
+  // Pins the jump-scroll mount path (#3967). Whether the browser queues two intersection records
+  // before one delivery depends on main-thread timing Playwright does not control, so this test
+  // may pass on code that reads the oldest entry; the multi-entry semantics are pinned in
+  // tests/components/NestedApp/lazyVisibility.test.ts.
+  test("mounts a lazy playground reached by a jump scroll", async ({ initTestBed, page }) => {
+    await page.setViewportSize({ width: 800, height: 420 });
+    const SOURCE = [
+      "```xmlui-pg height=\"240px\" name=\"First lazy playground\"",
+      '<Button label="First lazy playground" />',
+      "```",
+      '<div style="height: 1400px"></div>',
+      "```xmlui-pg height=\"240px\" name=\"Second lazy playground\"",
+      '<Button label="Second lazy playground" />',
+      "```",
+    ].join("\n");
+
+    await initTestBed(`<Markdown><![CDATA[${SOURCE}]]></Markdown>`);
+
+    const placeholder = page.locator("[data-nested-app-lazy-state]").nth(1);
+    await expect(placeholder).toHaveAttribute("data-nested-app-lazy-state", "hibernated");
+
+    await placeholder.evaluate((el) => el.scrollIntoView({ block: "center" }));
+
+    await expect(placeholder).toHaveAttribute("data-nested-app-lazy-state", "mounted");
+    await expect(page.getByRole("button", { name: "Second lazy playground" })).toBeVisible();
+  });
+
   test("skips bulk theme CSS for host-theme inherited playgrounds", async ({
     initTestBed,
     page,
