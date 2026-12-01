@@ -1362,6 +1362,200 @@ test.describe("Cancellation", () => {
       expect(await testStateDriver.testState()).toBeLessThan(1000);
     });
 
+    // --- #3956 / #3924: under strict determinism the FIFO queue is keyed by the Inspector's
+    // --- interaction trace, which exists only with `xsVerbose` on. These specs run under that
+    // --- condition (the one Bram's pane and bram-studio measured in), where handlers share a queue.
+    test.describe("FIFO queue with tracing on (#3956)", () => {
+      const TRACED_STRICT = {
+        apiInterceptor: basicApiInterceptor,
+        appGlobals: { strictDeterminism: true, defaultHandlerTimeoutMs: 5000 },
+        xmluiConfig: { xsVerbose: true },
+      };
+
+      const xsLogsOfKind = (page: any, kind: string, code?: string) =>
+        page.evaluate(
+          ({ kind, code }: { kind: string; code?: string }) =>
+            ((window as any)._xsLogs ?? [])
+              .filter((entry: any) => entry.kind === kind && (!code || entry.code === code))
+              .map((entry: any) => ({
+                code: entry.code,
+                traceId: entry.traceId,
+                data: entry.data,
+                queuedOnTrace: entry.queuedOnTrace,
+              })),
+          { kind, code },
+        );
+
+      test("Switch -> execute() -> onSuccess runs promptly (the issue's shape)", async ({
+        initTestBed,
+        page,
+      }) => {
+        // --- The bare repro #3956 asked for. `onSuccess` lands at `defaultHandlerTimeoutMs`
+        // --- (5002 ms measured) because `api.success` reaches the FIFO queue WITHOUT its
+        // --- `schedulerBypass`: `wrapComponent` auto-maps every metadata event through
+        // --- `lookupEventHandler("success")` (no options) before the APICall `customRender`
+        // --- asks for `lookupEventHandler("success", { schedulerBypass: true })`, and the
+        // --- event-handler cache (`event-handler-cache.ts`, key `success;<src>`) returns the
+        // --- first closure. The trace lines added here name it: `determinism-handler-queued`
+        // --- for `api.success` behind `toggle.didChange`, then `concurrency-handler-timeout`
+        // --- with `queuedOnTrace: ["toggle.didChange", "api.success"]`. Remove this
+        // --- `test.fail` with the fix; Playwright then reports it loudly if it still fails.
+        test.fail(
+          true,
+          "#3956: api.success is cached without schedulerBypass and queues behind the Switch's didChange until defaultHandlerTimeoutMs",
+        );
+        const { testStateDriver } = await initTestBed(
+          `
+          <Fragment var.startedAt="{0}">
+            <Switch id="toggle" onDidChange="(v) => { startedAt = Date.now(); api.execute({ v }) }" />
+            <APICall
+              id="api"
+              url="/api/test/1"
+              method="post"
+              body="{$param}"
+              onSuccess="() => testState = Date.now() - startedAt" />
+          </Fragment>
+        `,
+          TRACED_STRICT,
+        );
+        await page.getByRole("switch").click();
+        await expect.poll(testStateDriver.testState, { timeout: 2000 }).toEqual(expect.any(Number));
+        expect(await testStateDriver.testState()).toBeLessThan(2000);
+      });
+
+      test("scroll handlers queue behind the toggle without overflowing, and say so", async ({
+        initTestBed,
+        page,
+      }) => {
+        // --- Same Switch -> execute() -> onSuccess shape under load. Promptness is the
+        // --- previous spec's (failing) claim; this one checks that the queued scroll
+        // --- handlers neither overflow `maxQueuedPerTrace` nor go unrecorded.
+        const { testStateDriver } = await initTestBed(
+          `
+          <App var.startedAt="{0}" var.ranges="{0}">
+            <Switch id="toggle" onDidChange="(v) => { startedAt = Date.now(); delay(800); api.execute({ v }) }" />
+            <APICall
+              id="api"
+              url="/api/test/1"
+              method="post"
+              body="{$param}"
+              onSuccess="() => testState = Date.now() - startedAt" />
+            <List id="rows" testId="rows" height="300px"
+              data="{Array.from({ length: 1000 }, (_, i) => ({ id: i, name: 'Row ' + i }))}"
+              onVisibleRangeDidChange="() => ranges = ranges + 1">
+              <Text>{$item.name}</Text>
+            </List>
+          </App>
+        `,
+          TRACED_STRICT,
+        );
+        await expect(page.getByTestId("rows")).toBeVisible();
+        await page.getByRole("switch").click();
+        // --- Scroll for ~1 s while the toggle's handler is still running.
+        const rows = page.getByTestId("rows");
+        await rows.hover();
+        for (let i = 0; i < 6; i++) {
+          await page.mouse.wheel(0, 400);
+          await page.waitForTimeout(150);
+        }
+        // --- Lands at the 5 s timeout today (see the previous spec); the bound only keeps
+        // --- the spec from hanging.
+        await expect.poll(testStateDriver.testState, { timeout: 8000 }).toEqual(expect.any(Number));
+        expect(await xsLogsOfKind(page, "scheduler", "determinism-convergence-failed")).toEqual([]);
+        // --- The trace line: scroll handlers waited behind the Switch's didChange, and said so.
+        const queued = await xsLogsOfKind(page, "scheduler", "determinism-handler-queued");
+        expect(queued.length).toBeGreaterThan(0);
+        expect(
+          queued.some((entry: any) =>
+            (entry.data?.behind ?? []).some((label: string) => label.endsWith(".didChange")),
+          ),
+        ).toBe(true);
+      });
+
+      test("a compound-component API method awaited from a handler runs promptly (the sibling path)", async ({
+        initTestBed,
+        createButtonDriver,
+        page,
+      }) => {
+        const { testStateDriver } = await initTestBed(
+          `
+          <Fragment>
+            <Saver id="saver" />
+            <Button testId="trigger" label="Save" onClick="testState = saver.save(Date.now())" />
+          </Fragment>
+        `,
+          {
+            ...TRACED_STRICT,
+            components: [
+              `
+              <Component name="Saver">
+                <Text>saver</Text>
+                <method name="save">(startedAt) => Date.now() - startedAt</method>
+              </Component>
+            `,
+            ],
+          },
+        );
+        const button = await createButtonDriver("trigger");
+        await button.click();
+        // --- Guards the path rather than reproducing a failure: on main the method already
+        // --- runs promptly, because the `method:call` tracing wrapper (state-layers.ts) pushes
+        // --- a fresh trace around the call, so the method enqueues on an idle trace. The
+        // --- `schedulerBypass` on compound API methods (Container.tsx) makes that independent
+        // --- of a tracing-only wrapper; without either, the click handler awaiting the method
+        // --- would be cancelled at the 5 s timeout and never assign testState.
+        await expect.poll(testStateDriver.testState, { timeout: 2000 }).toEqual(expect.any(Number));
+        expect(await testStateDriver.testState()).toBeLessThan(2000);
+        expect(await xsLogsOfKind(page, "concurrency", "concurrency-handler-timeout")).toEqual([]);
+      });
+
+      test("the handler-timeout entry names its trace and queue and survives an evictable flood", async ({
+        initTestBed,
+        page,
+        createButtonDriver,
+      }) => {
+        await initTestBed(
+          `
+          <Fragment var.n="{0}">
+            <Button testId="hang" label="Hang" onClick="delay(100000)" />
+            <Button testId="churn" label="Churn" onClick="n = n + 1" />
+            <Text testId="n">{n}</Text>
+          </Fragment>
+        `,
+          {
+            apiInterceptor: basicApiInterceptor,
+            appGlobals: { strictDeterminism: true, defaultHandlerTimeoutMs: 500 },
+            // --- A 20-entry evictable cap turns a handful of clicks into a flood past the cap.
+            xmluiConfig: { xsVerbose: true, xsVerboseLogMax: 20 },
+          },
+        );
+        await (await createButtonDriver("hang")).click();
+        await expect
+          .poll(() => xsLogsOfKind(page, "concurrency", "concurrency-handler-timeout"), {
+            timeout: 3000,
+          })
+          .toHaveLength(1);
+        const [entry] = await xsLogsOfKind(page, "concurrency", "concurrency-handler-timeout");
+        expect(typeof entry.traceId).toBe("string");
+        expect(Array.isArray(entry.queuedOnTrace)).toBe(true);
+        expect(entry.queuedOnTrace.some((label: string) => label.endsWith(".click"))).toBe(true);
+        // --- Flood the buffer with evictable entries (state changes, render passes).
+        const churn = await createButtonDriver("churn");
+        for (let i = 0; i < 12; i++) {
+          await churn.click();
+        }
+        await expect(page.getByTestId("n")).toHaveText("12");
+        const evictable = await page.evaluate(
+          () =>
+            ((window as any)._xsLogs ?? []).filter(
+              (e: any) => e.kind === "state:changes" || e.kind === "render:pass",
+            ).length,
+        );
+        expect(evictable).toBeGreaterThan(0);
+        expect(await xsLogsOfKind(page, "concurrency", "concurrency-handler-timeout")).toHaveLength(1);
+      });
+    });
+
     test("flushes onSuccess UI updates after form submit under strict determinism", async ({
       initTestBed,
       page,

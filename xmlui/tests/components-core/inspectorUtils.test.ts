@@ -9,6 +9,7 @@ import {
   pushXsLog,
   splicePreservingInteractions,
   PRESERVED_LOG_FACTOR,
+  isPreservedLogKind,
   createLogEntry,
   generateTraceId,
   pushTrace,
@@ -314,6 +315,23 @@ describe("inspectorUtils", () => {
       expect(logs.length).toBeLessThanOrEqual(200);
       expect(logs.length).toBeGreaterThan(180);
       expect(logs[logs.length - 1].ts).toBe(249);
+    });
+
+    // --- #3956: the rare diagnostics a render-pass storm used to turn over
+    it("keeps concurrency and scheduler entries through an evictable flood", () => {
+      expect(isPreservedLogKind("concurrency")).toBe(true);
+      expect(isPreservedLogKind("scheduler")).toBe(true);
+      expect(isPreservedLogKind("api:lifecycle")).toBe(false);
+      (window as any)._xsLogs = [];
+      pushXsLog({ ts: 0, kind: "concurrency", code: "concurrency-handler-timeout" } as any, 20);
+      pushXsLog({ ts: 1, kind: "scheduler", code: "determinism-handler-queued" } as any, 20);
+      for (let i = 2; i < 402; i++) {
+        pushXsLog({ ts: i, kind: "render:pass" }, 20);
+      }
+      const kinds = (window as any)._xsLogs.map((entry: any) => entry.kind);
+      expect(kinds.filter((kind: string) => kind === "concurrency")).toHaveLength(1);
+      expect(kinds.filter((kind: string) => kind === "scheduler")).toHaveLength(1);
+      expect(kinds.filter((kind: string) => kind === "render:pass").length).toBeLessThanOrEqual(20);
     });
 
     // --- #3969: the kinds kept for interaction replay used to be exempt from the cap
