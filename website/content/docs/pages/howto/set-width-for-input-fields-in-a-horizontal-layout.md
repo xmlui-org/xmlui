@@ -37,7 +37,7 @@ You can set the width of all items at the `HStack` level:
 
 ## Key points
 
-**Without `width`, the first field claims the entire row**: Input components stretch to fill their container by default. In an `HStack` this means the first field consumes all horizontal space, leaving nothing for its siblings.
+**Without `width`, the first field claims the entire row**: Input components such as `TextBox` stretch to fill their container by default. In an `HStack` this means the first field consumes all horizontal space, leaving nothing for its siblings. This is specific to inputs; a `Text`, `Button` or nested `HStack` hugs its content in an `HStack` (a widthless nested `VStack` expands, see [Make a component hug its content with `fit-content`](/docs/howto/know-when-to-use-fit-content)).
 
 **`width="*"` divides available space equally**: The star unit means "take a proportional share of the remaining space". Two sibling fields both set to `width="*"` each get half the row; three fields each get a third.
 
