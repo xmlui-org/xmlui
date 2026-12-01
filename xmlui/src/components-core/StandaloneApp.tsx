@@ -67,6 +67,7 @@ import { MetadataProvider } from "../language-server/services/common/metadata-ut
 import type { CollectedDeclarations } from "./script-runner/ScriptingSourceTree";
 import { SsgEnvProvider } from "./rendering/SsgEnvContext";
 import { clearLocalStorage, getAllLocalStorage } from "./appContext/local-storage-functions";
+import { GLOBAL_FUNCTION_NAMES } from "./state/global-variables";
 import { computeUsesForTree } from "./optimization/computedUses";
 import { collectEventFlagReads, EVENT_FLAG_READS } from "./optimization/eventFlagReads";
 import { getOptimizerMetadata } from "./optimization/metadataLookup";
@@ -302,6 +303,31 @@ function recomputeUsesForApp(
       computeUsesForTree(compound.component, enhancedMetadata, effectiveAppGlobalNames);
     }
   });
+}
+
+/**
+ * Records on the entry point which of its `functions` are app globals.
+ *
+ * `entryPoint.functions` ends up holding Main's own code-behind functions AND the Globals.xs
+ * functions (`transformMainXsToGlobalTags` merges the latter in, so call this after it). The
+ * entry point's container adds its functions to the global layer (`useGlobalVariables`), and
+ * without this list it would export Main.xmlui.xs functions app-wide too (#3940). The list rides
+ * on the `functions` record under the GLOBAL_FUNCTION_NAMES symbol; see its doc for why.
+ */
+function withGlobalFunctionNames(
+  entryPoint: ComponentDef,
+  appGlobalNames: ReadonlySet<string> | undefined,
+): ComponentDef {
+  if (!entryPoint.functions) {
+    return entryPoint;
+  }
+  const globalFunctionNames = Object.keys(entryPoint.functions).filter(
+    (name) => appGlobalNames?.has(name) ?? false,
+  );
+  return {
+    ...entryPoint,
+    functions: { ...entryPoint.functions, [GLOBAL_FUNCTION_NAMES]: globalFunctionNames },
+  };
 }
 
 function getEffectiveAppGlobalNames(
@@ -953,6 +979,7 @@ function resolveRuntime(runtime: Record<string, any>): {
   projectCompilation?: ProjectCompilation;
   globalVars?: Record<string, any>;
   appGlobalNames?: ReadonlySet<string>;
+  appGlobalFunctionNames?: ReadonlySet<string>;
 } {
   // --- Collect the components and their sources. We pass the sources to the standalone app
   // --- so that it can be used for error display and debugging purposes.
@@ -993,7 +1020,10 @@ function resolveRuntime(runtime: Record<string, any>): {
 
     // --- Globals.xs holds app-wide global variable and function declarations.
     if (key.endsWith("/Globals.xs") && !matchesFolder(key, "components")) {
-      globalsXs = value.default;
+      // Normalize: Vite builds export the module under `.default`; test fixtures expose the
+      // declarations at top level (as `useStandalone` already assumes when it reads this
+      // resource). Without this, `appGlobalNames` is empty in the test bed.
+      globalsXs = value.default ?? value;
     }
 
     // --- We assume that the entry point is either named "Main" or "App".
@@ -1129,6 +1159,10 @@ function resolveRuntime(runtime: Record<string, any>): {
     ...Object.keys(globalsXs?.vars ?? {}),
     ...Object.keys(globalsXs?.functions ?? {}),
   ]);
+  // --- The functions alone decide which of `entryPoint.functions` are globals (#3940). The
+  // --- combined set would also admit a Main.xmlui.xs function that shares its name with a
+  // --- Globals.xs variable, and the globals merge would then overwrite the variable with it.
+  const appGlobalFunctionNames = new Set<string>(Object.keys(globalsXs?.functions ?? {}));
 
   // --- Collect the component definition we pass to the rendering engine
   let components: Array<CompoundComponentDef> = [];
@@ -1190,6 +1224,7 @@ function resolveRuntime(runtime: Record<string, any>): {
     projectCompilation,
     globalVars: mergedGlobals,
     appGlobalNames,
+    appGlobalFunctionNames,
   };
 }
 
@@ -1330,6 +1365,12 @@ function useStandalone(
       if (!appDef) {
         throw new Error("couldn't find the application metadata");
       }
+      // --- This definition reaches the first render; mark which of the entry point's
+      // --- functions are globals (#3940). The import-resolution effect below does the same.
+      appDef.entryPoint = withGlobalFunctionNames(
+        appDef.entryPoint as ComponentDef,
+        resolvedRuntime.appGlobalFunctionNames,
+      );
       return appDef;
     }
 
@@ -1437,16 +1478,23 @@ function useStandalone(
       createStandaloneBindingEvalOptions(appDef ?? undefined),
     );
 
-    // Also include markup globals (global.* attributes) and entry-point functions
+    // Also include markup globals (global.* attributes) and Globals.xs functions
     // from the app definition so they are available on the very first render.
     // Without this, child components' onInit handlers fire before globals are in scope.
+    // `entryPoint.functions` mixes the Globals.xs functions (already evaluated by
+    // `transformMainXsToGlobalTags`) with Main's own code-behind functions; only the
+    // former are globals. Main's functions stay local to the App container (#3940).
     if (appDef?.entryPoint) {
       const ep = appDef.entryPoint as ComponentDef;
       if (ep.globalVars) {
         Object.assign(extracted, ep.globalVars);
       }
       if (ep.functions) {
-        Object.assign(extracted, ep.functions);
+        for (const [name, fn] of Object.entries(ep.functions)) {
+          if (resolvedRuntime.appGlobalFunctionNames?.has(name)) {
+            extracted[name] = fn;
+          }
+        }
       }
     }
 
@@ -1512,6 +1560,13 @@ function useStandalone(
             createStandaloneBindingEvalOptions(appDef),
           );
         }
+        // --- After the merge and the transform, so it covers an entry point supplied through
+        // --- `standaloneAppDef` (the test bed; `mergeAppDefWithRuntime` takes it verbatim) and
+        // --- sees the Globals.xs functions the transform merged in (#3940).
+        appDef.entryPoint = withGlobalFunctionNames(
+          appDef.entryPoint as ComponentDef,
+          resolvedRuntime.appGlobalFunctionNames,
+        );
 
         const { errorComponent: lintErrorComponent, toastMessages } = processAppLinting(
           appDef,
@@ -1551,10 +1606,16 @@ function useStandalone(
           Object.assign(parsedGlobals, entryPointDef.globalVars);
         }
 
-        // Collect functions from root element (from Globals.xs)
-        // Functions need to flow through globalVars to be available in compound components
+        // Collect the Globals.xs functions from the root element (already evaluated by
+        // `transformMainXsToGlobalTags` into `entryPoint.functions`); they flow through
+        // globalVars to be available in compound components. Main's own `<script>` /
+        // code-behind functions stay local to the App container (#3940).
         if (entryPointDef?.functions) {
-          Object.assign(parsedGlobals, entryPointDef.functions);
+          for (const [name, fn] of Object.entries(entryPointDef.functions)) {
+            if (resolvedRuntime.appGlobalFunctionNames?.has(name)) {
+              parsedGlobals[name] = fn;
+            }
+          }
         }
 
         // Collect from compound components
@@ -1825,7 +1886,6 @@ function useStandalone(
         scriptError:
           loadedEntryPoint.codeBehind?.moduleErrors || loadedEntryPointCodeBehind?.moduleErrors,
       };
-
       // --- Transform Globals.xs variables into <global> tags for dependency support (same as pre-built path)
       if (
         loadedGlobals &&
@@ -1839,6 +1899,12 @@ function useStandalone(
           createStandaloneBindingEvalOptions(config),
         );
       }
+      // --- Globals.xs was fetched here, so `resolvedRuntime.appGlobalNames` cannot know its
+      // --- functions; the fetched declarations are the discriminator (#3940).
+      entryPointWithCodeBehind = withGlobalFunctionNames(
+        entryPointWithCodeBehind as ComponentDef,
+        new Set(Object.keys((loadedGlobals as any)?.functions ?? {})),
+      );
 
       const defaultThemeProp = (entryPointWithCodeBehind as ComponentDef).props?.defaultTheme;
       // --- We test whether the default theme is not from a binding
