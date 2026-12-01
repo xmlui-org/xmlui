@@ -1390,20 +1390,6 @@ test.describe("Cancellation", () => {
         initTestBed,
         page,
       }) => {
-        // --- The bare repro #3956 asked for. `onSuccess` lands at `defaultHandlerTimeoutMs`
-        // --- (5002 ms measured) because `api.success` reaches the FIFO queue WITHOUT its
-        // --- `schedulerBypass`: `wrapComponent` auto-maps every metadata event through
-        // --- `lookupEventHandler("success")` (no options) before the APICall `customRender`
-        // --- asks for `lookupEventHandler("success", { schedulerBypass: true })`, and the
-        // --- event-handler cache (`event-handler-cache.ts`, key `success;<src>`) returns the
-        // --- first closure. The trace lines added here name it: `determinism-handler-queued`
-        // --- for `api.success` behind `toggle.didChange`, then `concurrency-handler-timeout`
-        // --- with `queuedOnTrace: ["toggle.didChange", "api.success"]`. Remove this
-        // --- `test.fail` with the fix; Playwright then reports it loudly if it still fails.
-        test.fail(
-          true,
-          "#3956: api.success is cached without schedulerBypass and queues behind the Switch's didChange until defaultHandlerTimeoutMs",
-        );
         const { testStateDriver } = await initTestBed(
           `
           <Fragment var.startedAt="{0}">
@@ -1419,6 +1405,29 @@ test.describe("Cancellation", () => {
           TRACED_STRICT,
         );
         await page.getByRole("switch").click();
+        await expect.poll(testStateDriver.testState, { timeout: 2000 }).toEqual(expect.any(Number));
+        expect(await testStateDriver.testState()).toBeLessThan(2000);
+      });
+
+      test("Button -> execute() -> onSuccess runs promptly (#3924 shape)", async ({
+        initTestBed,
+        page,
+      }) => {
+        const { testStateDriver } = await initTestBed(
+          `
+          <Fragment var.startedAt="{0}">
+            <Button label="go" onClick="startedAt = Date.now(); api.execute({ v: 1 })" />
+            <APICall
+              id="api"
+              url="/api/test/1"
+              method="post"
+              body="{$param}"
+              onSuccess="() => testState = Date.now() - startedAt" />
+          </Fragment>
+        `,
+          TRACED_STRICT,
+        );
+        await page.getByRole("button", { name: "go" }).click();
         await expect.poll(testStateDriver.testState, { timeout: 2000 }).toEqual(expect.any(Number));
         expect(await testStateDriver.testState()).toBeLessThan(2000);
       });
