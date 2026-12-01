@@ -34,11 +34,12 @@ Two pieces do it:
 The `height="*"` child becomes the **sole scroller**, so the page never grows
 and the header/footer never scroll away.
 
-## Inside `Pages`: size the `Page` too
+## Inside `Pages`
 
 The example above puts the scroller directly under the `App`. With `Pages`, a
-`Page` sits between the `App` and your `height="*"` child, and the `Page` is not
-sized by the layout. Give it `height="*" minHeight="0"` as well:
+`Page` sits between the `App` and your `height="*"` child. When
+`scrollWholePage` is `false` the layout bounds the `Page` too, so the same
+recipe works inside it with nothing extra on the `Page`:
 
 ```xmlui-pg copy display name="Routed: fixed heading, scrolling body" height="380px"
 <App layout="vertical-sticky" scrollWholePage="false">
@@ -46,7 +47,7 @@ sized by the layout. Give it `height="*" minHeight="0"` as well:
     <Text>App header</Text>
   </AppHeader>
   <Pages>
-    <Page url="/" height="*" minHeight="0">
+    <Page url="/">
       <VStack height="*" gap="0">
         <Heading level="h4">Pinned heading</Heading>
         <VStack height="*" overflowY="auto">
@@ -63,15 +64,8 @@ sized by the layout. Give it `height="*" minHeight="0"` as well:
 </App>
 ```
 
-A `Page` defaults to `min-height: 100%` and, inside a `scrollWholePage="false"`
-`App`, does not shrink. It grows with its content, so the `height="*"` child
-inside it never has less room than its content, and the body clips instead of
-scrolling. `height="*"` makes the `Page` the item that fills the space left by
-the header and footer; `minHeight="0"` removes the floor so it can be bounded.
-Put both on every `Page` whose body should scroll. This is how the framework
-behaves today, not something your markup caused. It is a known gap that should
-be tracked as a framework issue; until it is fixed, keep the two properties on
-the `Page`.
+The outer `VStack height="*"` fills the `Page`, the heading stays put, and the
+inner `VStack height="*" overflowY="auto"` is the one scroller.
 
 **If the scrolling body isn't a `List`** (arbitrary content, a form, a diff),
 wrap it in a bounded region so it — not the page — scrolls:
@@ -93,10 +87,8 @@ by overriding the `paddingVertical-Pages` theme variable for the content:
 
 **Notes:**
 
-- The `height="*"` "fill the remaining space" behavior flows to a `Page`'s
-  children, but the `Page` itself is not sized by the layout. Without
-  `height="*" minHeight="0"` on the `Page` the chain breaks there; see
-  [Inside `Pages`](#inside-pages-size-the-page-too).
+- The `height="*"` "fill the remaining space" behavior flows through a `Page`
+  to its children; see [Inside `Pages`](#inside-pages).
 - Keep to **one** scroller in the region. Nesting a scrolling child inside a
   scrolling parent produces the classic double-scrollbar: pick the single
   element that should scroll and give it `height="*"` (or a bounded

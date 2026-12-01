@@ -35,13 +35,10 @@ test.describe(`Routed: fixed heading, scrolling body`, { tag: "@website" }, () =
     markdown,
     `Routed: fixed heading, scrolling body`,
   );
-  // Set XMLUI_REPRO_NO_PAGE_CONSTRAINT=1 to drop the Page constraint and see the body clip.
-  const source = process.env.XMLUI_REPRO_NO_PAGE_CONSTRAINT
-    ? app.replace(`<Page url="/" height="*" minHeight="0">`, `<Page url="/">`)
-    : app;
-
+  // #3706 / #3975: the Page carries no sizing of its own; the layout bounds it. Before the
+  // fix the Page root grew to its content (4362.75 px in a 720 px viewport) and nothing scrolled.
   test("the body scrolls inside a bounded Page", async ({ initTestBed, page }) => {
-    await initTestBed(source, { components, apiInterceptor });
+    await initTestBed(app, { components, apiInterceptor });
     const row0 = page.getByText("Row 0", { exact: true });
     await expect(row0).toBeVisible();
     await expect(page.getByText("Row 99", { exact: true })).not.toBeInViewport();
