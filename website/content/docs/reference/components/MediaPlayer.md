@@ -62,6 +62,20 @@ This component supports the following behaviors:
 
 ## Properties [#properties]
 
+### `aspectRatio` [#aspectratio]
+
+This property sets a preferred aspect ratio for the video, which will be used in calculating auto sizes and other layout functions. If this value is not used, the original aspect ratio is kept. The value can be a number or a string (such as "16/9"). Set it so the player reserves its frame before the poster or the media loads. Applies only when `kind` is `video`; ignored for audio.
+
+Before the poster or the media loads, the frame has this ratio, so the page doesn't shift when it arrives.
+
+```xmlui-pg copy display name="Example: aspectRatio" height="480px"
+<App>
+  <MediaPlayer
+    src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
+    aspectRatio="16/9" />
+</App>
+```
+
 ### `autoPlay` [#autoplay]
 
 > [!DEF]  default: **false**

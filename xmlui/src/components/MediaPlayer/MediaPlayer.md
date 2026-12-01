@@ -72,6 +72,20 @@ Formats are not checked or filtered. Whether a given file plays depends on the b
 
 %-PROP-END
 
+%-PROP-START aspectRatio
+
+Before the poster or the media loads, the frame has this ratio, so the page doesn't shift when it arrives.
+
+```xmlui-pg copy display name="Example: aspectRatio" height="480px"
+<App>
+  <MediaPlayer
+    src="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"
+    aspectRatio="16/9" />
+</App>
+```
+
+%-PROP-END
+
 %-EVENT-START play
 
 ```xmlui-pg copy display name="Example: log plays, pauses and seeks" height="640px"
