@@ -121,6 +121,15 @@ function isDevServedApp(): boolean {
   return env?.VITE_XMLUI_DEV_SERVER === "true" || env?.DEV === true;
 }
 
+/**
+ * The shadow-collision probe (`warnShadowedLocalComponentFiles`) costs one request per
+ * built-in tag the app uses, and each one 404s on a normal deployment. It is an authoring
+ * aid, so it runs only for a dev-served app or when `xsVerbose` is on (#3822).
+ */
+export function shouldProbeShadowedComponentFiles(devServed: boolean, xsVerbose: unknown): boolean {
+  return devServed || xsVerbose === true;
+}
+
 function mergeStandaloneXmluiConfig(
   appGlobals: Record<string, any> | undefined,
   xmluiConfig: Record<string, any> | undefined,
@@ -2201,22 +2210,35 @@ function useStandalone(
       // startup hostage to one network round-trip per referenced built-in
       // tag (~4.5 s of serial 404s on a real deployment, #3787); the app
       // rendered nothing until the last probe answered.
-      void warnShadowedLocalComponentFiles(
-        entryPointWithCodeBehind,
-        componentsWithCodeBehinds,
-        async (componentName) => {
-          try {
-            const response = await fetchWithoutCache(
-              prefixPath(`components/${componentName}.${componentFileExtension}`),
-            );
-            await validateResponseIsNotHtml(response);
-            return true;
-          } catch {
-            return false;
-          }
-        },
-        extensionManager,
-      );
+      // The probe runs only for a dev-served app or with xsVerbose on (#3822), so
+      // production boots don't request components/<Name>.xmlui for every built-in tag.
+      let lsXsVerbose = false;
+      try {
+        lsXsVerbose =
+          typeof localStorage !== "undefined" && localStorage.getItem("xmlui:xsVerbose") === "true";
+      } catch {
+        // localStorage may throw in sandboxed/private contexts; ignore.
+      }
+      const probeXsVerbose =
+        lsXsVerbose || mergeStandaloneXmluiConfig(config?.appGlobals, config?.xmluiConfig).xsVerbose;
+      if (shouldProbeShadowedComponentFiles(isDevServedApp(), probeXsVerbose)) {
+        void warnShadowedLocalComponentFiles(
+          entryPointWithCodeBehind,
+          componentsWithCodeBehinds,
+          async (componentName) => {
+            try {
+              const response = await fetchWithoutCache(
+                prefixPath(`components/${componentName}.${componentFileExtension}`),
+              );
+              await validateResponseIsNotHtml(response);
+              return true;
+            } catch {
+              return false;
+            }
+          },
+          extensionManager,
+        );
+      }
       // --- Let's check for errors to display
 
       let defaultTheme = config?.defaultTheme;
