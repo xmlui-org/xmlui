@@ -375,6 +375,15 @@ $gap-content-App: createThemeVar("gap-content-App");
         display: flex;
         flex-direction: column;
       }
+      // The Page root is resolved under the App's vertical layout context, which gives it
+      // inline flex-shrink: 0 (layout-resolver.ts), and .pageWrapper gives it min-height: 100%.
+      // Together they let a routed Page grow past this clipped container, so nothing inside
+      // it can scroll (#3706, #3975). Let it shrink to the container instead; !important is
+      // for the inline style, as in .fitContent below.
+      .pageContentContainer > :global(.xmlui-page-root) {
+        flex-grow: 1;
+        flex-shrink: 1 !important;
+      }
     }
 
     // Common sticky footer positioning for sticky layouts

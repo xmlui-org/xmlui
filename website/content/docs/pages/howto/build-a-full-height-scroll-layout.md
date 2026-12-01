@@ -34,6 +34,39 @@ Two pieces do it:
 The `height="*"` child becomes the **sole scroller**, so the page never grows
 and the header/footer never scroll away.
 
+## Inside `Pages`
+
+The example above puts the scroller directly under the `App`. With `Pages`, a
+`Page` sits between the `App` and your `height="*"` child. When
+`scrollWholePage` is `false` the layout bounds the `Page` too, so the same
+recipe works inside it with nothing extra on the `Page`:
+
+```xmlui-pg copy display name="Routed: fixed heading, scrolling body" height="380px"
+<App layout="vertical-sticky" scrollWholePage="false">
+  <AppHeader>
+    <Text>App header</Text>
+  </AppHeader>
+  <Pages>
+    <Page url="/">
+      <VStack height="*" gap="0">
+        <Heading level="h4">Pinned heading</Heading>
+        <VStack height="*" overflowY="auto">
+          <Items data="{Array.from({ length: 100 }).map((_, i) => i)}">
+            <Text>Row {$item}</Text>
+          </Items>
+        </VStack>
+      </VStack>
+    </Page>
+  </Pages>
+  <Footer>
+    <Text>Footer</Text>
+  </Footer>
+</App>
+```
+
+The outer `VStack height="*"` fills the `Page`, the heading stays put, and the
+inner `VStack height="*" overflowY="auto"` is the one scroller.
+
 **If the scrolling body isn't a `List`** (arbitrary content, a form, a diff),
 wrap it in a bounded region so it — not the page — scrolls:
 
@@ -54,9 +87,8 @@ by overriding the `paddingVertical-Pages` theme variable for the content:
 
 **Notes:**
 
-- The `height="*"` "fill the remaining space" behavior flows through the
-  layout, so a `List` (or a `height="*"` wrapper) inside a `Page` fills the
-  viewport under a sticky `AppHeader`/`Footer`.
+- The `height="*"` "fill the remaining space" behavior flows through a `Page`
+  to its children; see [Inside `Pages`](#inside-pages).
 - Keep to **one** scroller in the region. Nesting a scrolling child inside a
   scrolling parent produces the classic double-scrollbar: pick the single
   element that should scroll and give it `height="*"` (or a bounded
