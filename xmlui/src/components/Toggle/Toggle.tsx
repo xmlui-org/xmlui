@@ -34,8 +34,8 @@ type ToggleProps = Omit<
   updateState?: UpdateStateFn;
   onClick?: (event: React.MouseEvent) => void;
   onDidChange?: (newValue: boolean) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
+  onFocus?: (event: React.FocusEvent<HTMLInputElement>) => void;
+  onBlur?: (event: React.FocusEvent<HTMLInputElement>) => void;
   variant?: "checkbox" | "switch";
   indeterminate?: boolean;
   classes?: Record<string, string>;
@@ -145,13 +145,19 @@ export const Toggle = memo(forwardRef(function Toggle(
     [onDidChange, readOnly, updateState],
   );
 
-  const handleOnFocus = useCallback(() => {
-    onFocus?.();
-  }, [onFocus]);
+  const handleOnFocus = useCallback(
+    (event: React.FocusEvent<HTMLInputElement>) => {
+      onFocus?.(event);
+    },
+    [onFocus],
+  );
 
-  const handleOnBlur = useCallback(() => {
-    onBlur?.();
-  }, [onBlur]);
+  const handleOnBlur = useCallback(
+    (event: React.FocusEvent<HTMLInputElement>) => {
+      onBlur?.(event);
+    },
+    [onBlur],
+  );
 
   const handleOnClick = useCallback(
     (event: React.MouseEvent<HTMLInputElement>) => {

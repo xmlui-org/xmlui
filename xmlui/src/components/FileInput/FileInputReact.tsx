@@ -67,8 +67,8 @@ type Props = {
   // Input props
   updateState?: UpdateStateFn;
   onDidChange?: (newValue: File[] | ParseAsResult) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
+  onFocus?: (event: React.FocusEvent) => void;
+  onBlur?: (event: React.FocusEvent) => void;
   registerComponentApi?: RegisterComponentApiFn;
   validationStatus?: ValidationStatus;
   invalidMessages?: string[];
@@ -167,14 +167,14 @@ export const FileInput = memo(forwardRef(function FileInput(
   const handleOnFocus = useCallback((e: React.FocusEvent) => {
     // Only fire onFocus if focus is coming from outside the component
     if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-      onFocus?.();
+      onFocus?.(e);
     }
   }, [onFocus]);
 
   const handleOnBlur = useCallback((e: React.FocusEvent) => {
     // Only fire onBlur if focus is leaving the component entirely
     if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-      onBlur?.();
+      onBlur?.(e);
     }
   }, [onBlur]);
 

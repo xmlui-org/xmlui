@@ -62,8 +62,8 @@ type Props = {
   zeroOrPositive?: boolean;
   updateState?: UpdateStateFn;
   onDidChange?: (newValue: number | string | null | undefined) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
+  onFocus?: (event: React.FocusEvent<HTMLInputElement>) => void;
+  onBlur?: (event: React.FocusEvent<HTMLInputElement>) => void;
   registerComponentApi?: RegisterComponentApiFn;
   startText?: string;
   startIcon?: string;
@@ -533,11 +533,14 @@ export const NumberBox = memo(forwardRef(function NumberBox(
   );
 
   // --- Manage obtaining and losing focus & blur
-  const handleOnFocus = useCallback(() => {
-    onFocus?.();
-  }, [onFocus]);
+  const handleOnFocus = useCallback(
+    (event: React.FocusEvent<HTMLInputElement>) => {
+      onFocus?.(event);
+    },
+    [onFocus],
+  );
 
-  const handleOnBlur = useCallback(() => {
+  const handleOnBlur = useCallback((event: React.FocusEvent<HTMLInputElement>) => {
     // --- Get the current input value
     const currentInputValue = inputRef.current?.value ?? "";
 
@@ -571,7 +574,7 @@ export const NumberBox = memo(forwardRef(function NumberBox(
       setValueStrRep(mapToRepresentation(value));
     }
 
-    onBlur?.();
+    onBlur?.(event);
   }, [value, onBlur, integersOnly, updateValue, min, max]);
 
   const focus = useCallback(() => {
