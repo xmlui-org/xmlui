@@ -1108,6 +1108,65 @@ test.describe("Behaviors and Parts", () => {
     await expect(tooltip).toHaveText("Tooltip text");
   });
 
+  test("tooltip: keyboard focus and blur throw no page error and open the tooltip", async ({
+    page,
+    initTestBed,
+  }) => {
+    // Collected in the page, not only via page.on("pageerror"): under the dev server
+    // Vite's client installs its own window error handler and can swallow the event
+    // before Playwright's pageerror hook sees it. addInitScript runs before any app or
+    // Vite client code, and the capture-phase listener sees the event first.
+    await page.addInitScript(() => {
+      (window as any).__focusErrors = [];
+      window.addEventListener(
+        "error",
+        (e: any) => {
+          (window as any).__focusErrors.push(String(e?.error?.message ?? e?.message ?? e));
+        },
+        true,
+      );
+    });
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await initTestBed(`
+      <Fragment>
+        <Checkbox testId="cb" tooltip="Hello" />
+        <Button testId="btn" label="elsewhere" />
+      </Fragment>
+    `);
+
+    const tooltip = page.getByRole("tooltip");
+    // Radix opens the tooltip on non-pointer focus; the thrown error used to prevent it.
+    await page.getByRole("checkbox").focus();
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText("Hello");
+
+    await page.getByTestId("btn").focus();
+    await expect(tooltip).toBeHidden();
+
+    const inPageErrors = await page.evaluate(() => (window as any).__focusErrors as string[]);
+    expect(inPageErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("gotFocus and lostFocus still fire with a tooltip present", async ({
+    page,
+    initTestBed,
+  }) => {
+    const { testStateDriver } = await initTestBed(`
+      <Fragment>
+        <Checkbox testId="cb" tooltip="Hello"
+          onGotFocus="testState = 'focused'" onLostFocus="testState = 'blurred'" />
+        <Button testId="btn" label="elsewhere" />
+      </Fragment>
+    `);
+    await page.getByRole("checkbox").focus();
+    await expect.poll(testStateDriver.testState).toEqual("focused");
+    await page.getByTestId("btn").focus();
+    await expect.poll(testStateDriver.testState).toEqual("blurred");
+  });
+
   test("tooltip with markdown content", async ({ page, initTestBed }) => {
     await initTestBed(`<Checkbox testId="test" tooltipMarkdown="**Bold text**" />`);
     

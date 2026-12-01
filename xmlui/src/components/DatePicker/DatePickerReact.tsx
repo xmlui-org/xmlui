@@ -140,8 +140,8 @@ export type DatePickerProps = {
   // class reaches the popup subtree even when Ark renders it outside the root.
   contentClassName?: string;
   onDidChange?: (newValue: DatePickerPayload) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
+  onFocus?: (event: FocusEvent<HTMLDivElement>) => void;
+  onBlur?: (event: FocusEvent<HTMLDivElement>) => void;
   updateState?: UpdateStateFn;
   registerComponentApi?: RegisterApiFn;
 };
@@ -1317,11 +1317,14 @@ export const DatePicker = memo(
     });
   }, [registerComponentApi, setValue]);
 
-  const handleFocusCapture = useCallback(() => {
-    if (focusedWithinRef.current) return;
-    focusedWithinRef.current = true;
-    onFocus?.();
-  }, [onFocus]);
+  const handleFocusCapture = useCallback(
+    (event: FocusEvent<HTMLDivElement>) => {
+      if (focusedWithinRef.current) return;
+      focusedWithinRef.current = true;
+      onFocus?.(event);
+    },
+    [onFocus],
+  );
 
   const handleBlurCapture = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
@@ -1329,7 +1332,7 @@ export const DatePicker = memo(
       if (next && rootRef.current?.contains(next)) return;
       if (next && positionerRef.current?.contains(next)) return;
       focusedWithinRef.current = false;
-      onBlur?.();
+      onBlur?.(event);
     },
     [onBlur],
   );

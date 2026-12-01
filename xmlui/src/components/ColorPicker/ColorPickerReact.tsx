@@ -1,4 +1,4 @@
-import type { ChangeEvent, CSSProperties, ForwardedRef } from "react";
+import type { ChangeEvent, CSSProperties, FocusEvent, ForwardedRef } from "react";
 import { memo, useEffect } from "react";
 import { forwardRef, useCallback, useRef } from "react";
 import type { RegisterComponentApiFn, UpdateStateFn } from "../../abstractions/RendererDefs";
@@ -22,8 +22,8 @@ type Props = {
   className?: string;
   classes?: Record<string, string>;
   onDidChange?: (newValue: string) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
+  onFocus?: (event: FocusEvent<HTMLInputElement>) => void;
+  onBlur?: (event: FocusEvent<HTMLInputElement>) => void;
   updateState?: UpdateStateFn;
   registerComponentApi?: RegisterComponentApiFn;
   autoFocus?: boolean;
@@ -87,13 +87,19 @@ export const ColorPicker = memo(forwardRef(
     }, [initialValue, updateState]);
 
     // --- Manage obtaining and losing the focus
-    const handleOnFocus = useCallback(() => {
-      onFocus?.();
-    }, [onFocus]);
+    const handleOnFocus = useCallback(
+      (event: FocusEvent<HTMLInputElement>) => {
+        onFocus?.(event);
+      },
+      [onFocus],
+    );
 
-    const handleOnBlur = useCallback(() => {
-      onBlur?.();
-    }, [onBlur]);
+    const handleOnBlur = useCallback(
+      (event: FocusEvent<HTMLInputElement>) => {
+        onBlur?.(event);
+      },
+      [onBlur],
+    );
 
     const focus = useCallback(() => {
       inputRef.current?.focus();

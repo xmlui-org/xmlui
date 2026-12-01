@@ -52,8 +52,8 @@ type Props = {
   escResets?: boolean;
   onDidChange?: (e: any) => void;
   onSelectionDidChange?: (selection: TextAreaSelection) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
+  onFocus?: (event: React.FocusEvent<HTMLTextAreaElement>) => void;
+  onBlur?: (event: React.FocusEvent<HTMLTextAreaElement>) => void;
   controlled?: boolean;
   style?: CSSProperties;
   className?: string;
@@ -200,16 +200,16 @@ export const TextArea = memo(
     const lastSelectionRef = useRef<TextAreaSelection | null>(null);
 
     // --- Manage obtaining and losing the focus
-    const handleOnFocus = () => {
+    const handleOnFocus = (event: React.FocusEvent<HTMLTextAreaElement>) => {
       setFocused(true);
-      onFocus?.();
+      onFocus?.(event);
     };
-    const handleOnBlur = () => {
+    const handleOnBlur = (event: React.FocusEvent<HTMLTextAreaElement>) => {
       setFocused(false);
       // --- Forget the last reported selection, so the next click into the field reports
       // --- its caret even when it lands where the previous one was
       lastSelectionRef.current = null;
-      onBlur?.();
+      onBlur?.(event);
     };
 
     // --- Report caret and selection moves (#3959): after the browser has placed the caret, on

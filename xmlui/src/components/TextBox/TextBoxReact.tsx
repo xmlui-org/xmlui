@@ -44,8 +44,8 @@ type Props = {
   placeholder?: string;
   validationStatus?: ValidationStatus;
   onDidChange?: (newValue: string) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
+  onFocus?: (event: React.FocusEvent<HTMLInputElement>) => void;
+  onBlur?: (event: React.FocusEvent<HTMLInputElement>) => void;
   onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
   registerComponentApi?: RegisterComponentApiFn;
   startText?: string;
@@ -199,13 +199,19 @@ export const TextBox = memo(
     );
 
     // --- Manage obtaining and losing the focus
-    const handleOnFocus = useCallback(() => {
-      onFocus?.();
-    }, [onFocus]);
+    const handleOnFocus = useCallback(
+      (event: React.FocusEvent<HTMLInputElement>) => {
+        onFocus?.(event);
+      },
+      [onFocus],
+    );
 
-    const handleOnBlur = useCallback(() => {
-      onBlur?.();
-    }, [onBlur]);
+    const handleOnBlur = useCallback(
+      (event: React.FocusEvent<HTMLInputElement>) => {
+        onBlur?.(event);
+      },
+      [onBlur],
+    );
 
     const focus = useCallback(() => {
       inputRef.current?.focus();
