@@ -47,3 +47,22 @@ test.describe("NavLinks with active indicators", { tag: "@website" }, () => {
     await expect(page.getByText("The Projects nav link stays active")).toBeVisible();
   });
 });
+
+test.describe("A collapsed group opens for its active link", { tag: "@website" }, () => {
+  const { app, components, apiInterceptor } = extractXmluiExample(markdown, "A collapsed group opens for its active link");
+
+  test("More starts collapsed with Archive hidden", async ({ initTestBed, page }) => {
+    await initTestBed(app, { components, apiInterceptor });
+    await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Archive" })).toBeHidden();
+  });
+
+  test("navigating from the button opens the group and marks Archive active", async ({ initTestBed, page }) => {
+    await initTestBed(app, { components, apiInterceptor });
+    await page.getByRole("button", { name: "Open the archive" }).click();
+    await expect(page.getByRole("heading", { name: "Archive" })).toBeVisible();
+    const archive = page.getByRole("link", { name: "Archive" });
+    await expect(archive).toBeVisible();
+    await expect(archive).toHaveClass(/xmlui-navlink-active/);
+  });
+});
