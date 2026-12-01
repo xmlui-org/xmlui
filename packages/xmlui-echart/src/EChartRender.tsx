@@ -85,6 +85,66 @@ function formatDisplayLabel(event: unknown, eventName: string): string | undefin
   return undefined;
 }
 
+/**
+ * The plain payload of the declared `click` / `dblclick` / `mouseover` / `mouseout`
+ * events (#3976). ECharts' own `ECElementEvent` carries the ZRender scene graph and
+ * the DOM event under `event`, which the handler runner would deep-clone on every
+ * click and hover; only these fields are copied out.
+ */
+export type EChartPointEvent = {
+  componentType?: string;
+  componentSubType?: string;
+  componentIndex?: number;
+  seriesType?: string;
+  seriesIndex?: number;
+  seriesName?: string;
+  dataIndex?: number;
+  dataType?: string;
+  name?: string;
+  value?: unknown;
+  data?: unknown;
+  color?: string;
+};
+
+const POINT_EVENT_FIELDS: ReadonlyArray<keyof EChartPointEvent> = [
+  "componentType",
+  "componentSubType",
+  "componentIndex",
+  "seriesType",
+  "seriesIndex",
+  "seriesName",
+  "dataIndex",
+  "dataType",
+  "name",
+  "value",
+  "data",
+  "color",
+];
+
+// The four ECharts element events share the `CallbackDataParams` shape and are the
+// ones `EChartMd.events` declares; the rest are action events whose payloads are
+// already plain and reach markup through `onNativeEvent` under their lowercase names.
+const ELEMENT_EVENT_PROPS = {
+  click: "onClick",
+  dblclick: "onDblclick",
+  mouseover: "onMouseover",
+  mouseout: "onMouseout",
+} as const;
+
+type ElementEventName = keyof typeof ELEMENT_EVENT_PROPS;
+type ElementEventProp = (typeof ELEMENT_EVENT_PROPS)[ElementEventName];
+
+function toPointEvent(params: unknown): EChartPointEvent {
+  const src = (params ?? {}) as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const field of POINT_EVENT_FIELDS) {
+    if (src[field] !== undefined) out[field] = src[field];
+  }
+  return out as EChartPointEvent;
+}
+
+type PointEventHandler = (event: EChartPointEvent) => void;
+
 type Props = {
   option?: unknown;
   maps?: Record<string, unknown>;
@@ -94,7 +154,13 @@ type Props = {
   renderer?: "canvas" | "svg";
   registerComponentApi?: RegisterComponentApiFn;
   onNativeEvent?: (event: Record<string, unknown>) => void;
+  onClick?: PointEventHandler;
+  onDblclick?: PointEventHandler;
+  onMouseover?: PointEventHandler;
+  onMouseout?: PointEventHandler;
 };
+
+type EventCallbacks = Pick<Props, "onNativeEvent" | ElementEventProp>;
 
 export const EChartRender = memo(function EChartRender({
   option,
@@ -105,6 +171,10 @@ export const EChartRender = memo(function EChartRender({
   renderer = "canvas",
   registerComponentApi,
   onNativeEvent,
+  onClick,
+  onDblclick,
+  onMouseover,
+  onMouseout,
 }: Props) {
   const chartRef = useRef<InstanceType<typeof ReactECharts> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -136,14 +206,26 @@ export const EChartRender = memo(function EChartRender({
     if (changed) mapsRevision.current++;
   }
 
+  // The latest callbacks live in a ref so the `onEvents` map below is built once.
+  // echarts-for-react unbinds and rebinds all listeners whenever the map is not
+  // deep-equal to the previous one, and the wrapper hands down a fresh closure on
+  // every render; worse, a rebind that lands while its async mount is still
+  // waiting for ECharts' `finished` event leaves a second listener set bound.
+  const latest = useRef<EventCallbacks>({});
+  latest.current = { onNativeEvent, onClick, onDblclick, onMouseover, onMouseout };
+
   const onEvents = useMemo(() => {
-    if (!onNativeEvent) return undefined;
     const map: Record<string, (event: unknown) => void> = {};
     for (const eventName of ECHARTS_EVENTS) {
+      const elementProp = ELEMENT_EVENT_PROPS[eventName as ElementEventName];
       map[eventName] = (event: unknown) => {
+        const callbacks = latest.current;
+        if (elementProp) {
+          callbacks[elementProp]?.(toPointEvent(event));
+        }
         const e = event as Record<string, unknown>;
         const type = (e?.type as string) || eventName;
-        onNativeEvent({
+        callbacks.onNativeEvent?.({
           ...e,
           type,
           displayLabel: formatDisplayLabel(event, eventName),
@@ -151,7 +233,7 @@ export const EChartRender = memo(function EChartRender({
       };
     }
     return map;
-  }, [onNativeEvent]);
+  }, []);
 
   const resolve = useCallback(
     (varName: string, fallback: string = "") => {

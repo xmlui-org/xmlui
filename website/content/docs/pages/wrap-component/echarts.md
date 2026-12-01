@@ -10,7 +10,7 @@ This is the `useTheme()` pattern from the [Calendar](/docs/guides/wrap-component
 
 ## Native event capture
 
-Native event capture is comprehensive: clicks on data points, legend toggles, zoom/pan, brush selections, timeline changes. The render component maps each to a structured `onNativeEvent` call with a meaningful `displayLabel` -- for example, `"Commits → Wed = 150"` for a bar click, or `"TypeScript: hide"` for a legend toggle.
+Native event capture is comprehensive: clicks on data points, legend toggles, zoom/pan, brush selections, timeline changes. The render component maps each to a structured `onNativeEvent` call with a meaningful `displayLabel` -- for example, `"Commits → Wed = 150"` for a bar click, or `"TypeScript: hide"` for a legend toggle. The declared events (`onClick`, `onDblclick`, `onMouseover`, `onMouseout`) reach markup with a trimmed plain payload; the raw `onNativeEvent` object is the Inspector's.
 
 ## Multi-series time series with zoom
 

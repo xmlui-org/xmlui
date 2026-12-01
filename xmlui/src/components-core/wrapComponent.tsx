@@ -233,9 +233,15 @@ export type WrapComponentConfig = {
   resourceUrls?: string[];
 
   /**
-   * When true, passes an `onNativeEvent` callback to the render component.
+   * When true, always passes an `onNativeEvent` callback to the render component.
    * The render component can call this with any native library event object.
-   * The wrapper will automatically trace it using the event's `type` field.
+   *
+   * In either mode the wrapper fires the XMLUI handler registered under the
+   * event's `type` (`onDatazoom` for `type: "datazoom"`), unless the metadata
+   * declares an event of that name (those are served by the standard event
+   * path with their own payload). When `xsVerbose` is on, the wrapper also
+   * traces the event as `native:<type>` and wraps the element in a hover
+   * capture (#3977).
    *
    * This enables "let everything through" event capture for components that
    * wrap libraries with their own event systems (e.g., ECharts, Monaco, etc.).
@@ -869,51 +875,59 @@ export function wrapComponent<TMd extends ComponentMetadata>(
 
     // --- Dynamic native event capture ---
     // Only enabled per-component via config.captureNativeEvents (not appGlobals).
-    const nativeEventsEnabled = xsVerbose && config.captureNativeEvents;
+    // Markup handlers for native library events work regardless of tracing (#3977).
+    const captureNative = !!config.captureNativeEvents;
+    // Tracing (pushTrace/pushXsLog, HoverCapture) stays gated on xsVerbose.
+    const nativeTracingEnabled = xsVerbose && captureNative;
 
-    if (nativeEventsEnabled) {
+    if (captureNative) {
       const xmluiId = node.uid || node.testId;
       props.onNativeEvent = (event: any) => {
         const eventType = event?.type || "unknown";
-        const traceKind = `native:${eventType}`;
 
-        // Extract canvas-relative coordinates from the native DOM event.
-        // Libraries wrap the MouseEvent at different depths:
-        //   ECharts: event.event.event (ZRender wrapper → DOM MouseEvent)
-        //   React synthetic: event.nativeEvent
-        //   Direct: event.offsetX
-        const domEvent =
-          event?.event?.event || event?.event?.nativeEvent || event?.event || event?.nativeEvent;
-        const offsetX = domEvent?.offsetX ?? event?.offsetX;
-        const offsetY = domEvent?.offsetY ?? event?.offsetY;
+        if (xsVerbose) {
+          const traceKind = `native:${eventType}`;
 
-        // Non-hover events get their own trace
-        const traceId = pushTrace();
-        popTrace();
+          // Extract canvas-relative coordinates from the native DOM event.
+          // Libraries wrap the MouseEvent at different depths:
+          //   ECharts: event.event.event (ZRender wrapper → DOM MouseEvent)
+          //   React synthetic: event.nativeEvent
+          //   Direct: event.offsetX
+          const domEvent =
+            event?.event?.event || event?.event?.nativeEvent || event?.event || event?.nativeEvent;
+          const offsetX = domEvent?.offsetX ?? event?.offsetX;
+          const offsetY = domEvent?.offsetY ?? event?.offsetY;
 
-        pushXsLog(
-          createLogEntry(traceKind, {
-            traceId,
-            componentType: type,
-            componentLabel: ariaLabel || xmluiId || type,
-            displayLabel: event?.displayLabel || undefined,
-            eventName: eventType,
-            ariaName: ariaLabel,
-            nativeEvent: event,
-            // A plain `traceData` payload becomes the entry's `data`: exporters drop
-            // `nativeEvent` (it is usually a live DOM/library event), so this is
-            // the channel for values that must survive an Inspector export.
-            ...(isPlainTraceData(event?.traceData) && { data: event.traceData }),
-            ...(typeof offsetX === "number" && { offsetX, offsetY }),
-            ownerFileId,
-            ownerSource,
-          }),
-        );
+          // Non-hover events get their own trace
+          const traceId = pushTrace();
+          popTrace();
 
-        // Also fire as an XMLUI event if a handler is registered
-        // with the native event name (e.g., legendselectchanged in XMLUI)
+          pushXsLog(
+            createLogEntry(traceKind, {
+              traceId,
+              componentType: type,
+              componentLabel: ariaLabel || xmluiId || type,
+              displayLabel: event?.displayLabel || undefined,
+              eventName: eventType,
+              ariaName: ariaLabel,
+              nativeEvent: event,
+              // A plain `traceData` payload becomes the entry's `data`: exporters drop
+              // `nativeEvent` (it is usually a live DOM/library event), so this is
+              // the channel for values that must survive an Inspector export.
+              ...(isPlainTraceData(event?.traceData) && { data: event.traceData }),
+              ...(typeof offsetX === "number" && { offsetX, offsetY }),
+              ownerFileId,
+              ownerSource,
+            }),
+          );
+        }
+
+        // Also fire as an XMLUI event if a handler is registered with the
+        // native event name (e.g., legendselectchanged in XMLUI). Names the
+        // metadata declares are served by the standard event path with their
+        // own payload, so skip them here to avoid a double dispatch.
         const handler = lookupEventHandler(eventType);
-        if (handler) {
+        if (handler && !(eventType in eventMap)) {
           handler(event);
         }
       };
@@ -1169,7 +1183,7 @@ export function wrapComponent<TMd extends ComponentMetadata>(
       }
       rendered = <Component {...props} />;
     }
-    if (nativeEventsEnabled) {
+    if (nativeTracingEnabled) {
       return (
         <HoverCapture
           componentType={type}
@@ -1583,50 +1597,57 @@ export function wrapCompound<TMd extends ComponentMetadata>(
     }
 
     // --- Dynamic native event capture (same as wrapComponent) ---
-    const nativeEventsEnabled = xsVerbose && config.captureNativeEvents;
+    // Markup handlers for native library events work regardless of tracing (#3977).
+    const captureNative = !!config.captureNativeEvents;
+    // Tracing (pushTrace/pushXsLog, HoverCapture) stays gated on xsVerbose.
+    const nativeTracingEnabled = xsVerbose && captureNative;
 
-    if (nativeEventsEnabled) {
+    if (captureNative) {
       const xmluiId = node.uid || node.testId;
       props.onNativeEvent = (event: any) => {
         const eventType = event?.type || "unknown";
-        const traceKind = `native:${eventType}`;
 
-        // Extract canvas-relative coordinates from the native DOM event.
-        // Libraries wrap the MouseEvent at different depths:
-        //   ECharts: event.event.event (ZRender wrapper → DOM MouseEvent)
-        //   React synthetic: event.nativeEvent
-        //   Direct: event.offsetX
-        const domEvent =
-          event?.event?.event || event?.event?.nativeEvent || event?.event || event?.nativeEvent;
-        const offsetX = domEvent?.offsetX ?? event?.offsetX;
-        const offsetY = domEvent?.offsetY ?? event?.offsetY;
+        if (xsVerbose) {
+          const traceKind = `native:${eventType}`;
 
-        // Non-hover events get their own trace
-        const traceId = pushTrace();
-        popTrace();
+          // Extract canvas-relative coordinates from the native DOM event.
+          // Libraries wrap the MouseEvent at different depths:
+          //   ECharts: event.event.event (ZRender wrapper → DOM MouseEvent)
+          //   React synthetic: event.nativeEvent
+          //   Direct: event.offsetX
+          const domEvent =
+            event?.event?.event || event?.event?.nativeEvent || event?.event || event?.nativeEvent;
+          const offsetX = domEvent?.offsetX ?? event?.offsetX;
+          const offsetY = domEvent?.offsetY ?? event?.offsetY;
 
-        pushXsLog(
-          createLogEntry(traceKind, {
-            traceId,
-            componentType: type,
-            componentLabel: ariaLabel || xmluiId || type,
-            displayLabel: event?.displayLabel || undefined,
-            eventName: eventType,
-            ariaName: ariaLabel,
-            nativeEvent: event,
-            // A plain `traceData` payload becomes the entry's `data`: exporters drop
-            // `nativeEvent` (it is usually a live DOM/library event), so this is
-            // the channel for values that must survive an Inspector export.
-            ...(isPlainTraceData(event?.traceData) && { data: event.traceData }),
-            ...(typeof offsetX === "number" && { offsetX, offsetY }),
-            ownerFileId,
-            ownerSource,
-          }),
-        );
+          // Non-hover events get their own trace
+          const traceId = pushTrace();
+          popTrace();
 
-        // Also fire as an XMLUI event if a handler is registered
+          pushXsLog(
+            createLogEntry(traceKind, {
+              traceId,
+              componentType: type,
+              componentLabel: ariaLabel || xmluiId || type,
+              displayLabel: event?.displayLabel || undefined,
+              eventName: eventType,
+              ariaName: ariaLabel,
+              nativeEvent: event,
+              // A plain `traceData` payload becomes the entry's `data`: exporters drop
+              // `nativeEvent` (it is usually a live DOM/library event), so this is
+              // the channel for values that must survive an Inspector export.
+              ...(isPlainTraceData(event?.traceData) && { data: event.traceData }),
+              ...(typeof offsetX === "number" && { offsetX, offsetY }),
+              ownerFileId,
+              ownerSource,
+            }),
+          );
+        }
+
+        // Also fire as an XMLUI event if a handler is registered with the
+        // native event name. Declared metadata events take the standard path.
         const handler = lookupEventHandler(eventType);
-        if (handler) {
+        if (handler && !(eventType in eventMap)) {
           handler(event);
         }
       };
@@ -1767,7 +1788,7 @@ export function wrapCompound<TMd extends ComponentMetadata>(
     }
 
     const rendered = <StateWrapper {...props} />;
-    if (nativeEventsEnabled) {
+    if (nativeTracingEnabled) {
       return (
         <HoverCapture
           componentType={type}

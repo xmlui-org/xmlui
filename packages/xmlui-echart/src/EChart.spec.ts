@@ -76,3 +76,113 @@ for (const [name, formatter] of [
     await expect(page.getByTestId("out")).toHaveText("a: 1.5 MB");
   });
 }
+
+// --- #3976: declared element events (`onClick`, `onDblclick`, `onMouseover`, `onMouseout`)
+// --- reach markup with a trimmed plain payload, with tracing off. `trigger` is zrender's
+// --- `Eventful.trigger` on the chart instance, so the bound listener runs with the given
+// --- object and the test is deterministic.
+const BAR_OPTION = `{
+  animation: false,
+  xAxis: { type: 'category', data: ['a', 'b', 'c'] },
+  yAxis: {},
+  series: [{ name: 's', type: 'bar', data: [1, 2, 3] }]
+}`;
+
+const RAW_CLICK = `{ componentType: 'series', componentSubType: 'bar', componentIndex: 0,
+  seriesType: 'bar', seriesIndex: 0, seriesName: 's', name: 'b', dataIndex: 1, value: 2, data: 2,
+  color: '#000', $vars: ['x'], event: { target: {} } }`;
+
+const elementEventMarkup = (eventAttr: string, triggerName: string, payload: string) => `
+<App>
+  <EChart id="chart" testId="chart" height="300px" width="400px"
+    option="{${BAR_OPTION}}" ${eventAttr} />
+  <Button testId="fire" label="Fire"
+    onClick="chart.getEchartsInstance().trigger('${triggerName}', ${payload})" />
+</App>`;
+
+test("onClick receives the trimmed payload (#3976)", async ({ initTestBed, page }) => {
+  const { testStateDriver } = await initTestBed(
+    elementEventMarkup(`onClick="(e) => testState = e"`, "click", RAW_CLICK),
+    EXT,
+  );
+  await expect(page.getByTestId("chart").locator("canvas, div").first()).toBeAttached();
+  await page.getByTestId("fire").click();
+  await expect.poll(testStateDriver.testState).toEqual({
+    componentType: "series",
+    componentSubType: "bar",
+    componentIndex: 0,
+    seriesType: "bar",
+    seriesIndex: 0,
+    seriesName: "s",
+    name: "b",
+    dataIndex: 1,
+    value: 2,
+    data: 2,
+    color: "#000",
+  });
+  const received = await testStateDriver.testState();
+  expect(received).not.toHaveProperty("event");
+  expect(received).not.toHaveProperty("$vars");
+});
+
+test("a real click on a bar reaches onClick (#3976)", async ({ initTestBed, page }) => {
+  const { testStateDriver } = await initTestBed(
+    `
+<App var.px="{null}">
+  <EChart id="chart" testId="chart" height="300px" width="400px"
+    option="{${BAR_OPTION}}" onClick="(e) => testState = e.name + ':' + e.dataIndex" />
+  <Button testId="locate" label="Locate"
+    onClick="px = chart.getEchartsInstance().convertToPixel({ seriesIndex: 0 }, [1, 1])" />
+  <Text testId="px" value="{px ? px.join(',') : ''}" />
+</App>`,
+    EXT,
+  );
+  const canvas = page.getByTestId("chart").locator("canvas").first();
+  await expect(canvas).toBeAttached();
+  await page.getByTestId("locate").click();
+  await expect(page.getByTestId("px")).not.toHaveText("");
+  const [px, py] = (await page.getByTestId("px").textContent())!.split(",").map(Number);
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.click(box.x + px, box.y + py);
+  await expect.poll(testStateDriver.testState).toBe("b:1");
+});
+
+test("onMouseover fires with the point (#3976)", async ({ initTestBed, page }) => {
+  const { testStateDriver } = await initTestBed(
+    elementEventMarkup(
+      `onMouseover="(e) => testState = e.dataIndex"`,
+      "mouseover",
+      `{ componentType: 'series', seriesIndex: 0, seriesName: 's', name: 'c', dataIndex: 2, value: 3 }`,
+    ),
+    EXT,
+  );
+  await expect(page.getByTestId("chart").locator("canvas, div").first()).toBeAttached();
+  await page.getByTestId("fire").click();
+  await expect.poll(testStateDriver.testState).toBe(2);
+});
+
+test("with xsVerbose the onClick handler runs once and the trace has one native:click (#3976)", async ({
+  initTestBed,
+  page,
+}) => {
+  const { testStateDriver } = await initTestBed(
+    elementEventMarkup(`onClick="testState = (testState || 0) + 1"`, "click", RAW_CLICK),
+    { ...EXT, xmluiConfig: { xsVerbose: true } },
+  );
+  await expect(page.getByTestId("chart").locator("canvas, div").first()).toBeAttached();
+  // _xsLogs can outlive a test within a worker: read only entries pushed after this point.
+  const from = await page.evaluate(() => ((window as any)._xsLogs ?? []).length as number);
+  await page.getByTestId("fire").click();
+  await expect.poll(testStateDriver.testState).toBe(1);
+  const nativeClicks = () =>
+    page.evaluate(
+      (start: number) =>
+        ((window as any)._xsLogs ?? [])
+          .slice(start)
+          .filter((entry: any) => entry.kind === "native:click" && entry.componentType === "EChart")
+          .map((entry: any) => entry.kind),
+      from,
+    );
+  await expect.poll(nativeClicks).toEqual(["native:click"]);
+  expect(await testStateDriver.testState()).toBe(1);
+});

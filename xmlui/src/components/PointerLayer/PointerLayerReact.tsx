@@ -88,7 +88,7 @@ type Props = {
   onAnchorDragStart?: (event: AnchorDragEvent) => void;
   onAnchorDragMove?: (event: AnchorDragEvent) => void;
   onAnchorDragEnd?: (event: AnchorDragEvent) => void;
-  // Passed by wrapComponent only when verbose tracing is on (captureNativeEvents)
+  // Passed by wrapComponent when `captureNativeEvents` is set; traced only in verbose mode.
   onNativeEvent?: (event: Record<string, unknown>) => void;
 };
 

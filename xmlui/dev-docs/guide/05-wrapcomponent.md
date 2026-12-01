@@ -178,7 +178,7 @@ You rarely need to set `stateful: true` explicitly. Set `passUpdateState: false`
 | `resourceUrls`          | —       | Prop names containing logical resource URLs; resolved via `extractResourceUrl`      |
 | `contentClassName`      | `false` | Pass the component-part CSS class as `contentClassName` (portal/overlay components) |
 | `childrenLayoutContext` | —       | Layout context for `renderChild(node.children)`                                     |
-| `captureNativeEvents`   | `false` | Pass `onNativeEvent` callback for tracing library events (ECharts, etc.)            |
+| `captureNativeEvents`   | `false` | Pass `onNativeEvent` callback: traces library events (ECharts, etc.) in verbose mode and dispatches each to a same-named XMLUI handler (`onDatazoom` for `type: "datazoom"`) in either mode |
 | `deriveAriaLabel`       | —       | `(props) => string` — compute `aria-label` from already-extracted props             |
 
 ### Custom rendering
