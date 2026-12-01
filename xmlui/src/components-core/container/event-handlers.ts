@@ -729,6 +729,12 @@ export function createEventHandlers(config: EventHandlerConfig) {
               componentUid: componentUidForCoord,
               eventName: eventNameForCoord,
               message,
+              // --- #3956: name the trace and what was queued on it, so a timeout
+              // --- that released a handler waiting behind this one is self-diagnosing.
+              traceId: handlerTraceId,
+              queuedOnTrace: handlerTraceId
+                ? appContext.App?.queuedLabels?.(handlerTraceId)
+                : undefined,
             } as any);
             if (strict) {
               // --- Plan #6 strict-mode enforcement: surface the timeout

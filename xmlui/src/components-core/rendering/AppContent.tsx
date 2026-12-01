@@ -304,6 +304,12 @@ export function AppContent({
     [],
   );
 
+  // --- #3956: what is running and queued on a trace, for the handler-timeout entry.
+  const queuedLabels = useCallback(
+    (traceId: string) => schedulerRef.current?.queuedLabels(traceId) ?? [],
+    [],
+  );
+
   // --- Wrapped navigate function that respects willNavigate/didNavigate events
   // Note: willNavigate only works for programmatic navigation (navigate(), Actions.navigate())
   // because we can await the async handler. Cannot work with Link clicks due to React Router limitations.
@@ -1745,6 +1751,7 @@ export function AppContent({
       maxQueuedPerTrace,
       setScheduler,
       scheduleHandler,
+      queuedLabels,
       // --- W5-1 / plan #09 Step 1.2: register a named validator from markup.
       registerValidator: registerValidatorImpl,
       // --- Plan #07 Step 2.1: structured error sink.
@@ -1791,6 +1798,7 @@ export function AppContent({
       maxQueuedPerTrace,
       setScheduler,
       scheduleHandler,
+      queuedLabels,
       registerValidatorImpl,
       errors,
       setErrorHandler,

@@ -456,8 +456,10 @@ export function pushXsLog(
 /**
  * Kinds kept for Playwright test generation and semantic trace comparison:
  * everything needed to reconstruct user journeys (interactions, navigation,
- * APIs, handlers, modals, toasts), plus any `native:*` entry. High-frequency
- * kinds (state:changes, component:vars:*) are evictable.
+ * APIs, handlers, modals, toasts), plus any `native:*` entry, plus the rare
+ * `concurrency` / `scheduler` diagnostics a render-pass storm would otherwise
+ * turn over before anyone reads them (#3956). High-frequency kinds
+ * (state:changes, component:vars:*, api:lifecycle) are evictable.
  */
 const PRESERVED_LOG_KINDS = new Set([
   "interaction",
@@ -476,6 +478,8 @@ const PRESERVED_LOG_KINDS = new Set([
   "focus:change",
   "method:call",
   "value:change",
+  "concurrency",
+  "scheduler",
 ]);
 
 export function isPreservedLogKind(kind: unknown): boolean {

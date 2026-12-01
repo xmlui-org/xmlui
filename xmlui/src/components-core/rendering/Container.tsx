@@ -378,7 +378,11 @@ export const Container = memo(
       const api: Record<string, any> = {};
       const self = Symbol("$self");
       Object.entries(node.api).forEach(([key, value]) => {
-        api[key] = lookupAction(value, self, { eventName: key });
+        // --- An API method runs in its caller's turn: the caller awaits it, so
+        // --- queuing it behind the caller on the FIFO scheduler can only deadlock
+        // --- until `defaultHandlerTimeoutMs` (#3956). Same bypass the APICall
+        // --- lifecycle handlers carry (#3540).
+        api[key] = lookupAction(value, self, { eventName: key, schedulerBypass: true });
       });
       if (!isImplicit) {
         registerComponentApi(self, api); //we register the api as $self for the compound components,

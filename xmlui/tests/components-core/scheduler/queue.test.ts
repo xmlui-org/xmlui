@@ -125,4 +125,102 @@ describe("createScheduler", () => {
     ]);
     void hold.catch(() => undefined);
   });
+
+  // --- #3956: a handler waiting behind another on its trace says so, naming what it waits for.
+  it("reports a fifo task queued behind the running task and the queue", async () => {
+    const diagnostics: any[] = [];
+    const scheduler = createScheduler("fifo", {
+      onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
+    });
+    let release!: () => void;
+    const first = scheduler.enqueue({
+      traceId: "t",
+      spanId: "first",
+      enqueuedAt: 1,
+      label: "toggle.didChange",
+      handler: () => new Promise<void>((resolve) => (release = resolve)),
+    });
+    await Promise.resolve();
+    const second = scheduler.enqueue({
+      traceId: "t",
+      spanId: "second",
+      enqueuedAt: 2,
+      label: "list.visibleRangeDidChange",
+      handler: async () => undefined,
+    });
+    const third = scheduler.enqueue({
+      traceId: "t",
+      spanId: "third",
+      enqueuedAt: 3,
+      label: "save.success",
+      handler: async () => undefined,
+    });
+    expect(diagnostics).toEqual([
+      expect.objectContaining({
+        code: "determinism-handler-queued",
+        severity: "info",
+        traceId: "t",
+        data: { label: "list.visibleRangeDidChange", behind: ["toggle.didChange"], depth: 1 },
+      }),
+      expect.objectContaining({
+        code: "determinism-handler-queued",
+        traceId: "t",
+        data: {
+          label: "save.success",
+          behind: ["toggle.didChange", "list.visibleRangeDidChange"],
+          depth: 2,
+        },
+      }),
+    ]);
+    release();
+    await Promise.all([first, second, third]);
+  });
+
+  it("does not report a fifo task enqueued on an idle trace", async () => {
+    const diagnostics: any[] = [];
+    const scheduler = createScheduler("fifo", {
+      onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
+    });
+    await scheduler.enqueue({
+      traceId: "t",
+      spanId: "only",
+      enqueuedAt: 1,
+      label: "only",
+      handler: async () => undefined,
+    });
+    await scheduler.enqueue({
+      traceId: "t",
+      spanId: "next",
+      enqueuedAt: 2,
+      label: "next",
+      handler: async () => undefined,
+    });
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("queuedLabels lists the running task first, then the queue, and empties when idle", async () => {
+    const scheduler = createScheduler("fifo");
+    expect(scheduler.queuedLabels("t")).toEqual([]);
+    let release!: () => void;
+    const first = scheduler.enqueue({
+      traceId: "t",
+      spanId: "first",
+      enqueuedAt: 1,
+      label: "first",
+      handler: () => new Promise<void>((resolve) => (release = resolve)),
+    });
+    await Promise.resolve();
+    const second = scheduler.enqueue({
+      traceId: "t",
+      spanId: "second",
+      enqueuedAt: 2,
+      label: "second",
+      handler: async () => undefined,
+    });
+    expect(scheduler.queuedLabels("t")).toEqual(["first", "second"]);
+    expect(scheduler.queuedLabels("other")).toEqual([]);
+    release();
+    await Promise.all([first, second]);
+    expect(scheduler.queuedLabels("t")).toEqual([]);
+  });
 });

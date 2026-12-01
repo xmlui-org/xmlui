@@ -394,6 +394,11 @@ export type AppContextObject = {
       label: string;
       handler: () => Promise<void>;
     }) => Promise<void>;
+    /**
+     * Labels of the handler running on `traceId` and of those queued behind it
+     * on the FIFO scheduler; empty when the trace is idle (#3956).
+     */
+    queuedLabels: (traceId: string) => string[];
     // --- Plan #09 Step 1.2: register a named validator from markup.
     registerValidator: (entry: {
       name: string;

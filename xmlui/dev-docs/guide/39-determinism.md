@@ -32,12 +32,27 @@ Internally, `runCodeAsync()` calls `App.scheduleHandler({ traceId, spanId, label
 The scheduler calls back into `runCodeAsync()` with `schedulerBypass` set so the handler body is not
 re-enqueued recursively.
 
+The FIFO trace is the Inspector's interaction trace (`window._xsCurrentTrace`, read through
+`getCurrentTrace()`), and that is set only while `xsVerbose` is on. With tracing off every handler
+gets its own `h-<id>` trace and nothing queues behind anything; with tracing on, every handler that
+starts while a traced handler is running (a List's `visibleRangeDidChange` during a scroll, say) waits
+for it. A handler that awaits another handler on its own trace, one `runCodeAsync()` enqueues without
+`schedulerBypass`, waits for that handler, which waits for it: nothing moves until the outer handler's
+`defaultHandlerTimeoutMs` fires, the timeout rejects it with `HandlerCancelledError`, and the inner
+handler runs at exactly that delay (#3956, #3924). The handlers that skip the queue for this reason are
+the APICall lifecycle handlers (`beforeRequest`, `success`, `error`, `progress`, `mockExecute`,
+`getOptimisticValue`; #3540) and compound-component API methods (`<method>`), which run in their
+caller's turn. Whenever a handler does queue behind another, the scheduler emits
+`determinism-handler-queued` with `behind`, the labels of the running task and the queue, and the
+`concurrency-handler-timeout` entry carries `traceId` and `queuedOnTrace` (`App.queuedLabels(traceId)`).
+
 ## Diagnostics
 
 | Code | When |
 |---|---|
 | `determinism-handler-reordered` | Concurrent completion order differs from enqueue order within one trace. |
 | `determinism-convergence-failed` | FIFO queue would exceed `maxQueuedPerTrace`; the new task is rejected. |
+| `determinism-handler-queued` | A FIFO task has to wait for an earlier task on its trace; `data.behind` names the running task and the queue (`info`). |
 | `determinism-state-write-after-render` | A reducer write occurs while `Container` / `ComponentAdapter` render markers are active. |
 | `determinism-replay-divergence` | Replay comparison finds the first structural log mismatch. |
 
