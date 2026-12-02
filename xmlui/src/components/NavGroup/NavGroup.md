@@ -6,7 +6,7 @@
 - **Expand/collapse behavior**: Users can toggle visibility of grouped navigation items
 - **Customizable icons**: Different icons for expanded/collapsed states and layout orientations
 - **Flexible placement**: Works within NavPanel for app navigation or standalone for custom menus
-- **Initial state control**: Configure whether groups start expanded or collapsed
+- **Initial state control**: Configure whether groups start expanded or collapsed. When a group is shown inline (vertical layouts, or the nav panel's drawer), a collapsed group also opens when one of its links becomes the active route; see [Highlight the active nav link](/docs/howto/highlight-the-active-nav-link)
 
 ## Using `NavGroup`
 

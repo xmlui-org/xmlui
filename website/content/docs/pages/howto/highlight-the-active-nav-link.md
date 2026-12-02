@@ -57,6 +57,50 @@ Use `NavLink` to automatically indicate which route the user is on with zero man
 </App>
 ```
 
+```xmlui-pg copy display name="A collapsed group opens for its active link" height="350px"
+---app display
+<App layout="vertical" scrollWholePage="false">
+  <NavPanel>
+    <NavLink icon="home" label="Home" to="/" exact />
+    <NavLink icon="folder" label="Projects" to="/projects" />
+    <NavGroup label="More">
+      <NavLink label="Archive" to="/archive" />
+      <NavLink label="About" to="/about" />
+    </NavGroup>
+  </NavPanel>
+  <Pages>
+    <Page url="/">
+      <VStack>
+        <H3>Home</H3>
+        <Text>
+          More starts collapsed. The button navigates to a page inside it,
+          and the group opens to show that page's link as active.
+        </Text>
+        <Button label="Open the archive" onClick="navigate('/archive')" />
+      </VStack>
+    </Page>
+    <Page url="/projects">
+      <VStack>
+        <H3>Projects</H3>
+        <Text>Project list.</Text>
+      </VStack>
+    </Page>
+    <Page url="/archive">
+      <VStack>
+        <H3>Archive</H3>
+        <Text>Reached from a button, yet its nav link is visible and highlighted.</Text>
+      </VStack>
+    </Page>
+    <Page url="/about">
+      <VStack>
+        <H3>About</H3>
+        <Text>About this app.</Text>
+      </VStack>
+    </Page>
+  </Pages>
+</App>
+```
+
 ## Key points
 
 **`NavLink` activates automatically by comparing `to` with the current URL**: No `active` binding or manual route check is needed for the common case. The component reads the URL internally and toggles the visual indicator on its own.
@@ -68,6 +112,8 @@ Use `NavLink` to automatically indicate which route the user is on with zero man
 **`noIndicator` hides the active marker while keeping the route logic**: Set `noIndicator` on a `NavLink` when you want route awareness (for `onClick` guards, conditional styling) but do not want the visible bar or underline.
 
 **`displayActive="{false}"` disables active indication entirely**: Unlike `noIndicator` (which hides the visual indicator but preserves internal active state), `displayActive="{false}"` tells the component to ignore active state altogether — it never highlights, even on a matching route.
+
+**A collapsed `NavGroup` opens itself when one of its links becomes active**: Whether the route changed through a link, `navigate()`, or the address bar, a group containing the active `NavLink` expands so the user can see where they are. Less-used pages can live in a collapsed group (`initiallyExpanded` unset) without being hidden while they are open. This applies when the group is shown inline, as in the `vertical` layouts (the example sets `layout="vertical"`) or in the nav panel's drawer. In a horizontal layout such as the default `condensed-sticky`, top-level groups are dropdown menus that stay closed.
 
 ---
 
