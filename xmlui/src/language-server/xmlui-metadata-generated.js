@@ -13968,6 +13968,7 @@ export default {
   "ModalDialog": {
     "status": "stable",
     "description": "`ModalDialog` creates overlay dialogs that appear on top of the main interface, ideal for forms, confirmations, detailed views, or any content that requires focused user attention. Dialogs are programmatically opened using the `open()` method and can receive parameters for dynamic content.",
+    "childrenAsTemplate": "contentTemplate",
     "parts": {
       "content": {
         "description": "The main content area of the modal dialog."

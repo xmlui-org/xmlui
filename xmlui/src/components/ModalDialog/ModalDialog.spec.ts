@@ -42,10 +42,39 @@ test.describe("Open/Close", () => {
 
     // #2673: children can be absent from the DOM while their DataSource still
     // fetches. Count requests, not just DOM nodes, to catch that side effect.
-    // Only the final assertion is an expected failure: setup/opening failures
-    // must stay unexpected. Remove this annotation when the defect is fixed.
-    test.fail(true, "#2673: a closed ModalDialog still runs its child DataSource");
     expect(requestsWhileClosed).toBe(0);
+  });
+
+  test("re-opening refetches a child DataSource (#2673)", async ({ page, initTestBed }) => {
+    let modalRequests = 0;
+    await page.route("**/api/modal-2673-reopen", async (route) => {
+      modalRequests++;
+      await route.fulfill({ json: { message: `Load ${modalRequests}` } });
+    });
+
+    await initTestBed(`
+      <Fragment>
+        <ModalDialog id="modal" title="Deferred data">
+          <DataSource id="dialogData" url="/api/modal-2673-reopen" />
+          <Text testId="dialog-data">{dialogData.value.message}</Text>
+          <Button onClick="modal.close()">Close dialog</Button>
+        </ModalDialog>
+        <Button onClick="modal.open()">Open dialog</Button>
+      </Fragment>
+    `);
+
+    const openButton = page.getByRole("button", { name: "Open dialog", exact: true });
+    await openButton.click();
+    await expect(page.getByTestId("dialog-data")).toHaveText("Load 1");
+    await page.getByRole("button", { name: "Close dialog", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(modalRequests).toBe(1);
+
+    // The DataSource mounts with the open dialog's content and is disposed when
+    // the dialog closes, so each opening fetches again.
+    await openButton.click();
+    await expect(page.getByTestId("dialog-data")).toHaveText("Load 2");
+    expect(modalRequests).toBe(2);
   });
 
   test("Imperative open - without params", async ({ page, initTestBed }) => {
