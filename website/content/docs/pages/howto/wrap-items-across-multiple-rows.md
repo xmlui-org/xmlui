@@ -35,7 +35,7 @@ A tag list, a button group, or a set of filter chips should display side by side
 </HStack>
 ```
 
-**Children control their own width**: In a wrapping `HStack`, children size themselves unless you set an explicit width. Use a fixed width, a percentage, or star sizing (`width="*"`) depending on the desired behaviour:
+**Children control their own width**: In a wrapping `HStack`, children such as `Text`, `Badge`, `Button` and nested stacks hug their content unless you set an explicit width. Inputs are the exception (see [Set the width of an input field in an HStack](/docs/howto/set-width-for-input-fields-in-a-horizontal-layout)); [Make a component hug its content with `fit-content`](/docs/howto/know-when-to-use-fit-content) shows how to make a child that fills hug instead. Use a fixed width, a percentage, or star sizing (`width="*"`) depending on the desired behaviour:
 
 ```xmlui-pg copy display name="Mixed widths in a wrapping HStack"
 ---app display
