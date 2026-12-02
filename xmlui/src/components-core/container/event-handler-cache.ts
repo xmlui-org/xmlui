@@ -58,6 +58,19 @@ function isArrowExpressionObject(obj: any): obj is ArrowExpression {
 }
 
 /**
+ * The options that change what the produced closure does (not just how it is labelled) are part
+ * of the cache key. Two lookups of the same event and source that differ here must get two
+ * closures: `wrapComponent` auto-maps every metadata event with no options, and a component that
+ * later asks for the same event with `{ schedulerBypass: true }` (APICall, #3956/#3924) would
+ * otherwise get the first, bypass-less closure. Repeated lookups with the same options still get
+ * the same closure. `context` and `ephemeral` handlers are never cached, and the remaining
+ * options (component labels, source ranges) only affect inspector logging.
+ */
+function behaviourKey(options?: LookupActionOptions): string {
+  return `${options?.schedulerBypass ? "b" : ""}${options?.signError === false ? "s" : ""}`;
+}
+
+/**
  * Creates event handler cache functions
  */
 export function createEventHandlerCache(config: EventHandlerCacheConfig) {
@@ -82,25 +95,25 @@ export function createEventHandlerCache(config: EventHandlerCacheConfig) {
 
       if (typeof src === "string") {
         // --- We have a string event handler
-        fnCacheKey = `${options?.eventName};${src}`;
+        fnCacheKey = `${options?.eventName};${behaviourKey(options)};${src}`;
         handler = (...eventArgs: any[]) => {
           return runCodeAsync(src, uid, options, ...cloneDeep(eventArgs));
         };
       } else if (isParsedEventValue(src)) {
         // --- We have the syntax tree to execute
-        fnCacheKey = `${options?.eventName};${src.parseId}`;
+        fnCacheKey = `${options?.eventName};${behaviourKey(options)};${src.parseId}`;
         handler = (...eventArgs: any[]) => {
           return runCodeAsync(src, uid, options, ...cloneDeep(eventArgs));
         };
       } else if (isArrowExpression(src)) {
         // --- We have an arrow expression to execute
-        fnCacheKey = `${options?.eventName};${src.statement.nodeId}`;
+        fnCacheKey = `${options?.eventName};${behaviourKey(options)};${src.statement.nodeId}`;
         handler = (...eventArgs: any[]) => {
           return runCodeAsync(src, uid, options, ...cloneDeep(eventArgs));
         };
       } else if ((src as any).type) {
         // --- We have an arrow expression-like object
-        fnCacheKey = `${options?.eventName};${JSON.stringify(src)}`;
+        fnCacheKey = `${options?.eventName};${behaviourKey(options)};${JSON.stringify(src)}`;
         handler = (...eventArgs: any[]) => {
           return runCodeAsync(src, uid, options, ...cloneDeep(eventArgs));
         };
@@ -167,13 +180,13 @@ export function createEventHandlerCache(config: EventHandlerCacheConfig) {
       let handler: (...eventArgs: any[]) => any;
 
       if (typeof src === "string") {
-        fnCacheKey = `sync-event;${options?.eventName};${src}`;
+        fnCacheKey = `sync-event;${options?.eventName};${behaviourKey(options)};${src}`;
       } else if (isParsedEventValue(src)) {
-        fnCacheKey = `sync-event;${options?.eventName};${src.parseId}`;
+        fnCacheKey = `sync-event;${options?.eventName};${behaviourKey(options)};${src.parseId}`;
       } else if (isArrowExpression(src)) {
-        fnCacheKey = `sync-event;${options?.eventName};${src.statement.nodeId}`;
+        fnCacheKey = `sync-event;${options?.eventName};${behaviourKey(options)};${src.statement.nodeId}`;
       } else if ((src as any).type) {
-        fnCacheKey = `sync-event;${options?.eventName};${JSON.stringify(src)}`;
+        fnCacheKey = `sync-event;${options?.eventName};${behaviourKey(options)};${JSON.stringify(src)}`;
       } else {
         throw new Error("Invalid event handler");
       }
