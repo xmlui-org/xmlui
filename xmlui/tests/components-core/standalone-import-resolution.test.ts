@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   collectImportsFromStandaloneSources,
   collectMissingComponents,
+  shouldProbeShadowedComponentFiles,
   warnBuiltInComponentNameCollisions,
   warnShadowedLocalComponentFiles,
 } from "../../src/components-core/StandaloneApp";
@@ -338,5 +339,17 @@ describe("standalone component name collision diagnostics", () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('components/Queue.xmlui');
     expect(warnings[0]).toContain("was not loaded");
+  });
+});
+
+describe("shouldProbeShadowedComponentFiles (#3822)", () => {
+  it("skips the probe in a production boot", () => {
+    expect(shouldProbeShadowedComponentFiles(false, undefined)).toBe(false);
+    expect(shouldProbeShadowedComponentFiles(false, false)).toBe(false);
+  });
+
+  it("probes when dev-served or xsVerbose is on", () => {
+    expect(shouldProbeShadowedComponentFiles(true, undefined)).toBe(true);
+    expect(shouldProbeShadowedComponentFiles(false, true)).toBe(true);
   });
 });
