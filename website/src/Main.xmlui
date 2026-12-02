@@ -1581,6 +1581,11 @@
                         />
                         <NavLink
                             icon="article"
+                            label="Make a clickable Card with inner controls"
+                            to="/docs/howto/make-a-clickable-card-with-inner-controls"
+                        />
+                        <NavLink
+                            icon="article"
                             label="Style NoResult placeholder"
                             to="/docs/howto/style-noresult-placeholder"
                         />

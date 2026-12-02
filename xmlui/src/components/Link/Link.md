@@ -2,6 +2,8 @@
 
 ## Using Link
 
+**Rendered element.** A `Link` with a `to` renders an anchor element. A `Link` without `to` renders a `span`, which has no link role and is not keyboard focusable.
+
 ### `Link` Appearance
 
 You can use the `label` and `icon` properties of a `Link` to set its text and icon to display. If you want a custom appearance, you can nest your visual representation into `Link`:
